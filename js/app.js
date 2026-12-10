@@ -13,6 +13,7 @@ import * as book from './views/book.js';
 import * as us from './views/us.js';
 import * as find from './views/find.js';
 import * as giftView from './views/gift.js';
+import { startTour, tourDone } from './tour.js';
 
 const views = { today, lexicon, firsts, permissions, us, find, records, treasure, book, import: importer };
 const view = $('#view');
@@ -29,12 +30,27 @@ const gift = {
     $('#tabs').hidden = false;
     toast('Happy birthday, Jo ♥ The whole almanac is yours now');
     if (location.hash === '#/today') route(); else location.hash = '#/today';
+    runTour();
   },
 };
 
 $('#kicker').textContent = fullDate(new Date());
 
-const demoGift = { pending: true, finish() { toast('Happy birthday, Jo ♥ The whole almanac is yours now'); location.hash = '#/treasure'; } };
+// Start the tour once the Today view and tab bar are visible behind it.
+function runTour(opts = {}, tries = 0) {
+  setTimeout(() => {
+    if (document.body.classList.contains('book-full') || $('#tabs').hidden || !$('#view').children.length) {
+      if (tries < 15) runTour(opts, tries + 1);
+      return;
+    }
+    startTour(opts);
+  }, tries ? 300 : 900);
+}
+const demoGift = { pending: true, finish() {
+  toast('Happy birthday, Jo ♥ The whole almanac is yours now');
+  location.hash = '#/today';
+  runTour({ preview: true, onDone: () => { location.hash = '#/treasure'; } });
+} };
 
 // ---------- unread badges ----------
 export const seenKey = what => `almanac-seen-${what}-${me?.email}`;
@@ -159,6 +175,7 @@ async function boot() {
   db.subscribe('permissions', refreshBadges);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBadges(); });
   route();
+  if (isJo(me) && !gift.pending && !tourDone()) runTour();
 }
 
 boot();

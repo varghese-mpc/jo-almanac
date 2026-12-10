@@ -1,6 +1,7 @@
 import { esc, $, sheet, toast, parseDay, longDate, isoDay, timeAgo, wirePhotoPreview, lightbox } from '../ui.js';
 import { todayIST } from '../db.js';
 import { deck, confetti } from '../deck.js';
+import { startTour } from '../tour.js';
 
 const daysUntil = d => Math.round((parseDay(d) - parseDay(todayIST())) / 86400000);
 
@@ -64,7 +65,8 @@ export async function render(el, ctx) {
             ${t.opened_at ? 'opened ✓' : t.unlocked ? 'waiting to be opened' : `${daysUntil(t.unlock_on)} days to go`}</span></span>
           <button class="icon-btn" data-remove="${esc(t.id)}" aria-label="Remove">🗑</button>
         </div>`).join('') : `<p style="color:var(--ink-3);font-style:italic;margin-top:6px">Nothing hidden yet. Plant something for ${esc(other)} to find on a random Tuesday.</p>`}
-    </div>`;
+    </div>
+    <p class="replay-tour"><a id="replay-tour">Replay the tour</a></p>`;
 
   deck($('#d', el), mine, {
     tone: t => (t.opened_at ? 'cream' : t.unlocked ? 'gold' : 'ink'),
@@ -126,6 +128,7 @@ export async function render(el, ctx) {
         render(el, ctx);
       } catch (err) { toast(err.message); }
     }
+    if (e.target.closest('#replay-tour')) { startTour({ preview: true }); return; }
     if (e.target.closest('#gift-reset')) {
       if (!confirm('Wrap up the gift again? She will see the unwrap screen next time she opens the almanac.')) return;
       try { await db.remove('records', 'gift-book'); toast('Gift wrapped again 🎁'); render(el, ctx); } catch (err) { toast(err.message); }
