@@ -1,5 +1,5 @@
-/* Service worker: cache-first shell, network-first navigation. */
-const VERSION = 'v2-supabase';
+/* Service worker: network-first for the app's own files (always fresh), cache as offline fallback. */
+const VERSION = 'v3-netfirst';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
@@ -22,7 +22,7 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => Promise.allSettled(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -48,14 +48,14 @@ self.addEventListener('fetch', (e) => {
   }
 
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then((r) => {
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then((r) => {
       const copy = r.clone(); caches.open(VERSION).then((c) => c.put('./index.html', copy)); return r;
     }).catch(() => caches.match('./index.html').then((r) => r || caches.match('./'))));
     return;
   }
 
-  e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => {
+  e.respondWith(fetch(req, { cache: 'no-cache' }).then((r) => {
     if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
     return r;
-  })));
+  }).catch(() => caches.match(req)));
 });
