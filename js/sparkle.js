@@ -6,21 +6,27 @@ if (!reduce) {
   document.body.prepend(cv);
   const ctx = cv.getContext('2d');
   let W = 0, H = 0, dpr = 1, ps = [];
-  const COLS = ['255,255,255', '255,252,225', '255,255,255', '255,236,150'];
+  const COLS = ['255,255,255', '255,240,170', '255,214,70', '255,201,40', '255,236,150'];
+  const HCOLS = ['255,150,175', '255,196,120', '255,170,150'];
   const make = () => ({
     x: Math.random() * W, y: Math.random() * H,
     r: 1.4 + Math.random() * 3.4, star: Math.random() < 0.45,
     vx: (Math.random() - 0.5) * 0.12, vy: -0.05 - Math.random() * 0.15,
     ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 1.6,
-    c: COLS[(Math.random() * COLS.length) | 0],
+    c: COLS[(Math.random() * COLS.length) | 0], heart: false,
   });
+  const makeP = () => {
+    const p = make();
+    if (Math.random() < 0.1) { p.heart = true; p.c = HCOLS[(Math.random() * HCOLS.length) | 0]; p.r = 3 + Math.random() * 2.5; p.vy = -0.18 - Math.random() * 0.18; }
+    return p;
+  };
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const n = Math.max(55, Math.min(120, Math.round(W * H / 4500)));
-    ps = Array.from({ length: n }, make);
+    ps = Array.from({ length: n }, makeP);
   }
   function star(x, y, r) {
     ctx.beginPath();
@@ -29,6 +35,13 @@ if (!reduce) {
     ctx.quadraticCurveTo(x, y, x, y + r * 2.4);
     ctx.quadraticCurveTo(x, y, x - r * 2.4, y);
     ctx.quadraticCurveTo(x, y, x, y - r * 2.4);
+    ctx.fill();
+  }
+  function heart(x, y, s) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + s * 0.9);
+    ctx.bezierCurveTo(x - s * 1.6, y - s * 0.1, x - s * 0.8, y - s * 1.3, x, y - s * 0.4);
+    ctx.bezierCurveTo(x + s * 0.8, y - s * 1.3, x + s * 1.6, y - s * 0.1, x, y + s * 0.9);
     ctx.fill();
   }
   let last = 0, raf = 0;
@@ -42,13 +55,14 @@ if (!reduce) {
       if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; }
       if (p.x < -10) p.x = W + 10; else if (p.x > W + 10) p.x = -10;
       const a = 0.5 + 0.5 * Math.sin(t / 1000 * p.sp + p.ph);
-      // soft warm halo first, then a bright core: reads as real glitter on saffron
+      // soft warm halo first, then a bright core: reads as real glitter on black
       const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4.5);
       halo.addColorStop(0, `rgba(255,255,240,${(a * 0.55).toFixed(2)})`);
       halo.addColorStop(1, 'rgba(255,230,120,0)');
       ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 4.5, 0, 6.28); ctx.fill();
       ctx.fillStyle = `rgba(${p.c},${Math.min(1, 0.35 + a).toFixed(2)})`;
-      if (p.star) star(p.x, p.y, p.r * (0.5 + a * 0.6));
+      if (p.heart) heart(p.x + Math.sin(t / 900 + p.ph) * 4, p.y, p.r * (0.75 + a * 0.35));
+      else if (p.star) star(p.x, p.y, p.r * (0.5 + a * 0.6));
       else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.6, 0, 6.28); ctx.fill(); }
     }
   }
@@ -60,14 +74,32 @@ if (!reduce) {
   resize(); start();
 
   addEventListener('pointerdown', (e) => {
-    if (!e.target.closest || !e.target.closest('.btn, .dc')) return;
-    for (let i = 0; i < 6; i++) {
+    const t = e.target.closest && e.target.closest('.btn, .dc, .masthead-title');
+    if (!t) return;
+    const love = !!t.closest('.masthead-title') || t.matches('.btn');
+    for (let i = 0; i < 7; i++) {
       const s = document.createElement('span');
-      s.className = 'sp-pop'; s.textContent = '✦';
+      const h = love && i < 2;
+      s.className = h ? 'sp-pop sp-heart' : 'sp-pop'; s.textContent = h ? '♥' : '✦';
       const a = Math.random() * 6.28, d = 24 + Math.random() * 26;
       s.style.cssText = `left:${e.clientX}px;top:${e.clientY}px;--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px`;
       document.body.appendChild(s);
       setTimeout(() => s.remove(), 750);
     }
   }, { passive: true });
+
+  // every ~25-40s a single heart drifts up the page
+  const drift = () => {
+    setTimeout(() => {
+      if (!document.hidden) {
+        const s = document.createElement('span');
+        s.className = 'sp-float'; s.textContent = '♥';
+        s.style.cssText = `left:${10 + Math.random() * 80}%;--dx:${(Math.random() - 0.5) * 80}px`;
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 9500);
+      }
+      drift();
+    }, 25000 + Math.random() * 15000);
+  };
+  drift();
 }
