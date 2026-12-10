@@ -155,7 +155,7 @@ export function burst(root) {
 export function confetti() {
   const host = document.createElement('div');
   host.className = 'confetti';
-  const colors = ['#f2b705', '#e9a800', '#f7d774', '#8a5200', '#fcc79a', '#fff0a6'];
+  const colors = ['#f6c915', '#ffe066', '#ffb81f', '#7a3f00', '#c0394a', '#fff0a6'];
   host.innerHTML = Array.from({ length: 60 }, () =>
     `<i style="left:${Math.random() * 100}%;background:${colors[Math.floor(Math.random() * colors.length)]};--d:${1.6 + Math.random() * 1.6}s;--delay:${Math.random() * 0.4}s;--r:${Math.random() * 720}deg"></i>`).join('');
   document.body.append(host);
