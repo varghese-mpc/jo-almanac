@@ -246,3 +246,46 @@ drop policy if exists "members all" on suitors;
 create policy "members all" on suitors for all using (is_member()) with check (is_member());
 drop policy if exists "members all" on suitor_swipes;
 create policy "members all" on suitor_swipes for all using (is_member()) with check (is_member());
+
+
+-- ============================================================
+--  Permission Booklet: one person requests, the other decides.
+-- ============================================================
+create table if not exists permissions (
+  id           uuid primary key default gen_random_uuid(),
+  author       text not null default (auth.jwt() ->> 'email'),   -- requester
+  request      text not null,
+  note         text,
+  status       text not null default 'pending' check (status in ('pending','granted','rejected')),
+  verdict_note text,
+  decided_at   timestamptz,
+  created_at   timestamptz default now()
+);
+alter table permissions enable row level security;
+drop policy if exists "members all" on permissions;
+create policy "members all" on permissions for all using (is_member()) with check (is_member());
+
+create or replace function permissions_guard() returns trigger
+language plpgsql set search_path = public as $$
+declare me text := auth.jwt() ->> 'email';
+begin
+  if me is null then return new; end if;  -- service role / SQL editor
+  if new.author is distinct from old.author then raise exception 'author is fixed'; end if;
+  if me = old.author then
+    if new.status is distinct from old.status or new.verdict_note is distinct from old.verdict_note
+       or new.decided_at is distinct from old.decided_at then
+      raise exception 'only the other person can decide a request';
+    end if;
+  else
+    if new.request is distinct from old.request or new.note is distinct from old.note then
+      raise exception 'only the requester can edit a request';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists permissions_guard on permissions;
+create trigger permissions_guard before update on permissions for each row execute function permissions_guard();
+
+do $$ begin
+  alter publication supabase_realtime add table permissions;
+exception when others then null; end $$;

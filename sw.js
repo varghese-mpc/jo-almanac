@@ -1,5 +1,5 @@
 /* Service worker: network-first for the app's own files (always fresh), cache as offline fallback. */
-const VERSION = 'v10-find';
+const VERSION = 'v11-permits';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
@@ -18,6 +18,7 @@ const SHELL = [
   "./js/views/lexicon.js",
   "./js/views/moments.js",
   "./js/views/notes.js",
+  "./js/views/permissions.js",
   "./js/views/records.js",
   "./js/views/us.js",
   "./js/views/gift.js",

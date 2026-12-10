@@ -3,6 +3,7 @@ import { $, $$, esc, fullDate, toast } from './ui.js';
 import * as today from './views/today.js';
 import * as lexicon from './views/lexicon.js';
 import * as firsts from './views/firsts.js';
+import * as permissions from './views/permissions.js';
 import * as moments from './views/moments.js';
 import * as notes from './views/notes.js';
 import * as records from './views/records.js';
@@ -13,7 +14,7 @@ import * as us from './views/us.js';
 import * as find from './views/find.js';
 import * as giftView from './views/gift.js';
 
-const views = { today, lexicon, firsts, us, find, records, treasure, book, import: importer };
+const views = { today, lexicon, firsts, permissions, us, find, records, treasure, book, import: importer };
 const view = $('#view');
 let me = null;
 
@@ -40,12 +41,14 @@ export const seenKey = what => `almanac-seen-${what}-${me?.email}`;
 export async function refreshBadges() {
   if (!me) return;
   try {
-    const [m, n, t] = await Promise.all([db.list('moments'), db.list('notes'), db.treasures().catch(() => [])]);
+    const [m, n, t, pm] = await Promise.all([db.list('moments'), db.list('notes'), db.treasures().catch(() => []), db.list('permissions').catch(() => [])]);
     const lastSeen = localStorage.getItem(seenKey('moments')) || '1970';
     const newMoments = m.filter(x => x.author !== me.email && x.created_at > lastSeen).length;
     const newNotes = n.filter(x => x.author !== me.email && !x.read_at).length;
     setBadge('us', newMoments + newNotes);
     setBadge('treasure', t.filter(x => x.recipient === me.email && x.unlocked && !x.opened_at).length);
+    const pSeen = localStorage.getItem(seenKey('permits')) || '1970';
+    setBadge('permissions', pm.filter(x => x.status === 'pending' && x.author !== me.email).length + pm.filter(x => x.author === me.email && x.status !== 'pending' && x.decided_at > pSeen).length);
     return { newMoments, newNotes };
   } catch { /* offline: ignore */ }
 }
@@ -151,6 +154,7 @@ async function boot() {
   window.addEventListener('hashchange', route);
   db.subscribe('moments', refreshBadges);
   db.subscribe('notes', refreshBadges);
+  db.subscribe('permissions', refreshBadges);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBadges(); });
   route();
 }
