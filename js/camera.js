@@ -45,8 +45,15 @@ export function openCamera({ allowText = true } = {}) {
       stop();
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1440 }, height: { ideal: 1440 } }, audio: false });
+        // iOS Safari only shows a live preview if the video is muted, inline and explicitly played.
+        video.muted = true;
+        video.setAttribute('muted', '');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('autoplay', '');
         video.srcObject = stream;
         video.classList.toggle('mirror', facing === 'user');
+        await new Promise(res => { if (video.readyState >= 1) res(); else video.onloadedmetadata = res; });
+        await video.play().catch(() => {});
         msg.hidden = true;
       } catch {
         msg.hidden = false;
