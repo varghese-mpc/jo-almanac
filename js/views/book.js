@@ -88,7 +88,7 @@ export async function render(el, { db, gift }) {
   const leave = () => {
     if (gift?.pending) return gift.finish(); // first close of the birthday gift
     const prev = sessionStorage.getItem('almanac-prev');
-    location.hash = prev && prev !== '#/book' ? prev : '#/lexicon';
+    location.hash = prev && prev !== '#/book' ? prev : '#/treasure';
   };
   const closeBtn = '<button class="bk-close" aria-label="Close the book">✕</button>';
 

@@ -73,12 +73,6 @@ export async function render(el, { db, me, refreshBadges, gift }) {
       <div class="card-foot" style="display:flex;gap:16px;flex-wrap:wrap;opacity:.85">
         <span>Warmth <b>${fc.temp}°</b></span><span>Mood <b>${esc(fc.mood)}</b></span><span>Hug index <b>${fc.hugs}%</b></span></div>` });
 
-  if (word) cards.push({ tone: 'ink', go: '#/lexicon', html: `
-      <p class="card-eyebrow">Name of the day</p>
-      <div class="card-center"><div class="card-title" style="font-size:clamp(36px,11vw,58px)">${esc(word.name)}</div>
-      <p class="card-lede" style="margin-top:16px;opacity:.85">${esc(word.meaning || '')}</p></div>
-      <p class="card-foot">Tap to open the Jo Dictionary</p>` });
-
   if (otd.length) otd.forEach(f => {
     const y = now.getFullYear() - Number(f.date.slice(0, 4));
     cards.push({ tone: 'gold', html: `<p class="card-eyebrow">On this day · ${y} ${y === 1 ? 'year' : 'years'} ago</p>

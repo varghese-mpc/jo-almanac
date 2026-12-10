@@ -7,11 +7,10 @@ export const tourDone = () => { try { return localStorage.getItem(TOUR_KEY) === 
 const STEPS = [
   { t: 'Welcome to your almanac, Jo 💛', p: 'A little tour of everything in here. 30 seconds, promise.' },
   { sel: '[data-tab="today"]', t: 'Today', p: 'Your daily deck: forecast, our day count, little surprises. Swipe like you mean it.' },
-  { sel: '[data-tab="lexicon"]', t: 'The Jo Dictionary', p: "Every name I've ever called you, and what it meant. Your book lives here too." },
   { sel: '[data-tab="permissions"]', t: 'Permission Booklet', p: 'Submit your requests. I grant (mostly). Puppy eyes help.' },
   { sel: '[data-tab="us"]', t: 'Moments & Notes', p: 'Snap our day, and leave sticky notes for each other.' },
   { sel: '[data-tab="find"]', t: 'Find new guys', p: 'Unsatisfied with the current one? Browse other options near you 😌' },
-  { sel: '[data-tab="treasure"]', t: 'Treasure', p: "Gifts hide here. Some unlock on dates, some you'll only find if you look on the right day." },
+  { sel: '[data-tab="treasure"]', t: 'Treasure', p: "Gifts hide here, including your book. Some unlock on dates, some you'll only find on the right day." },
   { t: "That's it. Happy birthday, Jo ♥", p: 'Everything is yours. Go wander.', last: true },
 ];
 

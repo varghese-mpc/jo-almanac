@@ -768,7 +768,7 @@ body:not([data-route="today"]) main { padding-top: 6px; }
 }
 
 /* ---- v13 tidy: aligned tab bar + compact page heads ---- */
-.tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); justify-content: normal; }
+.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-content: normal; }
 .tabs a { max-width: none; width: 100%; gap: 0; justify-content: center; }
 .tabs .ico { width: 24px; height: 24px; }
 .tabs .ico svg, .tabs a .ico svg { width: 24px; height: 24px; }
