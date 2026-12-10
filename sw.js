@@ -1,5 +1,5 @@
 /* Service worker: cache-first shell, network-first navigation. */
-const VERSION = 'almanac-v1';
+const VERSION = 'v2-supabase';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
