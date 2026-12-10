@@ -80,15 +80,15 @@ function showLogin(msg = '') {
       <h2 style="margin:8px 0 6px">${invited ? 'Welcome, Jo ♥' : 'Two readers, one almanac.'}</h2>
       <p>Enter your email and password. No password? Leave it empty and we'll email you a magic link.</p>
       <form id="login-form">
-        <input type="email" name="email" required placeholder="you@example.com" autocomplete="email">
-        <input type="password" name="password" placeholder="Password (optional)" autocomplete="current-password" style="margin-top:10px">
+        <input type="email" name="email" required placeholder="you@example.com" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <input type="password" name="password" placeholder="Password (optional)" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="margin-top:10px">
         <button class="btn" style="width:100%;margin-top:12px">Open the almanac</button>
       </form>
       ${msg ? `<p style="margin-top:14px">${esc(msg)}</p>` : ''}
     </div>`;
   $('#login-form').onsubmit = async e => {
     e.preventDefault();
-    const email = new FormData(e.target).get('email').trim();
+    const email = new FormData(e.target).get('email').trim().toLowerCase();
     const password = new FormData(e.target).get('password') || '';
     try {
       if (await db.signIn(email, password) === 'in') return location.reload();
