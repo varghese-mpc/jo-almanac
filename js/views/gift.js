@@ -17,6 +17,7 @@ export async function render(el, { onUnwrap }) {
     card.classList.add('open');
     confetti();
     setTimeout(confetti, 500);
+    setTimeout(confetti, 1000);
     t = setTimeout(onUnwrap, 1100);
   };
   return () => clearTimeout(t);

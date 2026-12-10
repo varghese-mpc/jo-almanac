@@ -10,9 +10,10 @@ import * as importer from './views/import.js';
 import * as treasure from './views/treasure.js';
 import * as book from './views/book.js';
 import * as us from './views/us.js';
+import * as find from './views/find.js';
 import * as giftView from './views/gift.js';
 
-const views = { today, lexicon, firsts, us, records, treasure, book, import: importer };
+const views = { today, lexicon, firsts, us, find, records, treasure, book, import: importer };
 const view = $('#view');
 let me = null;
 

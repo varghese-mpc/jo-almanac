@@ -139,6 +139,7 @@ export function deck(root, items, opts = {}) {
     go(n) { i = Math.max(0, Math.min(n, list.length)); render(); },
     update(next, keepIndex = true) { list = next; if (!keepIndex) i = 0; i = Math.min(i, list.length); render(); },
     next: () => fling('left'),
+    destroy() { document.removeEventListener('keydown', onKey); },
   };
 }
 
@@ -146,18 +147,18 @@ export function deck(root, items, opts = {}) {
 export function burst(root) {
   const host = document.createElement('div');
   host.className = 'burst';
-  host.innerHTML = Array.from({ length: 9 }, (_, k) =>
-    `<span style="--x:${(Math.random() - 0.5) * 220}px;--r:${(Math.random() - 0.5) * 60}deg;--s:${0.7 + Math.random() * 0.9};--t:${k * 25}ms">♥</span>`).join('');
+  host.innerHTML = Array.from({ length: 16 }, (_, k) =>
+    `<span style="--x:${(Math.random() - 0.5) * 260}px;--r:${(Math.random() - 0.5) * 60}deg;--s:${0.7 + Math.random() * 0.9};--t:${k * 70}ms">♥</span>`).join('');
   root.append(host);
-  setTimeout(() => host.remove(), 1100);
+  setTimeout(() => host.remove(), 2600);
 }
 
 export function confetti() {
   const host = document.createElement('div');
   host.className = 'confetti';
   const colors = ['#f6c915', '#ffe066', '#ffb81f', '#fff6c2', '#ff8fa8', '#ffffff'];
-  host.innerHTML = Array.from({ length: 60 }, () =>
-    `<i style="left:${Math.random() * 100}%;background:${colors[Math.floor(Math.random() * colors.length)]};--d:${1.6 + Math.random() * 1.6}s;--delay:${Math.random() * 0.4}s;--r:${Math.random() * 720}deg"></i>`).join('');
+  host.innerHTML = Array.from({ length: 90 }, () =>
+    `<i style="left:${Math.random() * 100}%;background:${colors[Math.floor(Math.random() * colors.length)]};--d:${3.2 + Math.random() * 2.8}s;--delay:${Math.random() * 0.9}s;--r:${Math.random() * 720}deg"></i>`).join('');
   document.body.append(host);
-  setTimeout(() => host.remove(), 3600);
+  setTimeout(() => host.remove(), 7200);
 }

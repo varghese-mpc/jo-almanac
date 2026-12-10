@@ -1,5 +1,5 @@
 /* Service worker: network-first for the app's own files (always fresh), cache as offline fallback. */
-const VERSION = 'v9-gift';
+const VERSION = 'v10-find';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
@@ -12,6 +12,7 @@ const SHELL = [
   "./js/sparkle.js",
   "./js/ui.js",
   "./js/views/book.js",
+  "./js/views/find.js",
   "./js/views/firsts.js",
   "./js/views/import.js",
   "./js/views/lexicon.js",

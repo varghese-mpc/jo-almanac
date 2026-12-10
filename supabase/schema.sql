@@ -224,3 +224,25 @@ drop policy if exists "book update" on storage.objects;
 create policy "book update" on storage.objects for update using (bucket_id = 'book' and is_member()) with check (bucket_id = 'book' and is_member());
 drop policy if exists "book delete" on storage.objects;
 create policy "book delete" on storage.objects for delete using (bucket_id = 'book' and is_member());
+
+-- ---------- Find (suitors parody) ----------
+create table if not exists suitors (
+  id uuid primary key default gen_random_uuid(),
+  author uuid default auth.uid(),
+  photo text not null,
+  name text, age int, distance text, bio text, prompt text, answer text,
+  created_at timestamptz default now()
+);
+create table if not exists suitor_swipes (
+  suitor_id uuid references suitors on delete cascade,
+  user_id uuid default auth.uid(),
+  liked boolean,
+  created_at timestamptz default now(),
+  primary key (suitor_id, user_id)
+);
+alter table suitors enable row level security;
+alter table suitor_swipes enable row level security;
+drop policy if exists "members all" on suitors;
+create policy "members all" on suitors for all using (is_member()) with check (is_member());
+drop policy if exists "members all" on suitor_swipes;
+create policy "members all" on suitor_swipes for all using (is_member()) with check (is_member());

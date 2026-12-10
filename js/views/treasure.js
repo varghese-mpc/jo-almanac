@@ -51,7 +51,7 @@ export async function render(el, ctx) {
       <button class="btn small" id="plant">🎁 Hide one</button>
     </div>
     ${gift?.pending ? '' : `<a class="gift-welcome-card" href="#/book"><span class="ic">📖</span><span><b>The Jo Dictionary — your birthday book</b>Tap to read it again</span></a>`}
-    ${isJo ? '' : `<p style="margin:10px 0 0"><a class="btn small ghost" href="#/gift?preview=1" style="text-decoration:none">▶ Preview Jo's gift</a></p><p class="gift-status">Gift gate: ${giftRow?.data?.opened_at ? `opened ✓ ${esc(timeAgo(giftRow.data.opened_at))} (${esc(new Date(giftRow.data.opened_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))})` : 'waiting for Jo'}</p>`}
+    ${isJo ? '' : `<p style="margin:10px 0 0"><a class="btn small ghost" href="#/gift?preview=1" style="text-decoration:none">▶ Preview Jo's gift</a></p><p class="gift-status">Gift gate: ${giftRow?.data?.opened_at ? `opened ✓ ${esc(timeAgo(giftRow.data.opened_at))} (${esc(new Date(giftRow.data.opened_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }))})` : 'waiting for Jo'}</p>${giftRow ? '<p><button class="btn small ghost" id="gift-reset">↺ Reset Jo&#39;s gift</button></p>' : ''}`}
     <div id="d"></div>
     ${hidden ? `<p class="teaser">✦ ${hidden === 1 ? 'One more treasure is' : `${hidden} more treasures are`} hidden somewhere in the calendar.<br>Open the almanac every day…</p>` : ''}
     <div class="treasure-list">
@@ -125,6 +125,11 @@ export async function render(el, ctx) {
         toast(fd.get('kind') === 'hidden' ? 'Hidden. They will never see it coming.' : 'Locked in the chest 🔒');
         render(el, ctx);
       } catch (err) { toast(err.message); }
+    }
+    if (e.target.closest('#gift-reset')) {
+      if (!confirm('Wrap up the gift again? She will see the unwrap screen next time she opens the almanac.')) return;
+      try { await db.remove('records', 'gift-book'); toast('Gift wrapped again 🎁'); render(el, ctx); } catch (err) { toast(err.message); }
+      return;
     }
     const rm = e.target.closest('[data-remove]');
     if (rm && confirm('Remove this treasure?')) {

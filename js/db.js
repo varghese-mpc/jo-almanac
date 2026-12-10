@@ -200,7 +200,8 @@ function previewBackend() {
       return full;
     },
     async upsert(table, row) {
-      const rows = read(table).filter(r => r.id !== row.id);
+      const key = r => r.id ?? (r.suitor_id + "|" + r.user_id);
+      const rows = read(table).filter(r => key(r) !== key(row));
       write(table, [...rows, { ...row, updated_at: new Date().toISOString() }]);
     },
     async update(table, id, patch) {
