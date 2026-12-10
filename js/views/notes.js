@@ -1,7 +1,7 @@
 import { esc, $, sheet, toast, timeAgo } from '../ui.js';
 import { deck } from '../deck.js';
 
-const COLORS = { yellow: '#f7e08a', pink: '#f4c1c1', blue: '#c6dde6', green: '#cfe0b5' };
+const COLORS = { yellow: '#ffd95a', pink: '#fcc79a', blue: '#fff0a6', green: '#e8d27a' };
 const justRead = new Set(); // keep the "new" tag during this visit
 
 const form = () => `

@@ -3,16 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f3ead8">
+  <meta name="theme-color" content="#f2b705">
   <meta name="robots" content="noindex, nofollow">
   <title>The Almanac of Jo &amp; Varghese</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Almanac">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..800;1,9..144,300..700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <style>
+    #install-pill{position:fixed;z-index:45;left:50%;transform:translateX(-50%);bottom:calc(var(--tabs-h,64px) + env(safe-area-inset-bottom) + 14px);display:none;align-items:center;gap:4px;background:#f2b705;color:#2a1d0e;border:1px solid #c58f00;border-radius:999px;padding:4px 4px 4px 14px;box-shadow:0 8px 20px -10px rgba(110,70,0,.6);font:600 14px/1.2 'Newsreader',Georgia,serif;max-width:92vw}
+    #install-pill.show{display:flex}
+    #install-pill button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:8px 6px}
+    #install-pill .x{opacity:.7;font-size:16px;padding:8px 10px}
+  </style>
 </head>
 <body>
   <header class="masthead">
@@ -36,6 +46,27 @@
   <div id="sheet-root"></div>
   <div id="toast" role="status"></div>
 
+  <div id="install-pill" role="region" aria-label="Install app"><button type="button" class="go">Install app</button><button type="button" class="x" aria-label="Dismiss">&times;</button></div>
+
+  <script>
+    if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+    (function () {
+      var pill = document.getElementById('install-pill'), go = pill.querySelector('.go'), x = pill.querySelector('.x'), dp = null, KEY = 'almanac-install-dismissed';
+      var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      var dismissed = function () { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
+      var dismiss = function () { try { localStorage.setItem(KEY, '1'); } catch (e) {} pill.classList.remove('show'); };
+      x.onclick = dismiss;
+      if (standalone || dismissed()) return;
+      window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); dp = e; pill.classList.add('show'); });
+      window.addEventListener('appinstalled', function () { pill.classList.remove('show'); });
+      go.onclick = function () { if (!dp) return; dp.prompt(); dp.userChoice.then(function () { dp = null; dismiss(); }); };
+      var ua = navigator.userAgent, ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua)) {
+        go.textContent = 'Tap Share → Add to Home Screen'; go.style.cursor = 'default'; go.onclick = dismiss;
+        pill.classList.add('show');
+      }
+    })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>
