@@ -5,8 +5,8 @@
 //  Leave them empty to run in "preview mode" (data stays in
 //  this browser only).
 // ------------------------------------------------------------
-export const SUPABASE_URL = '';
-export const SUPABASE_ANON_KEY = '';
+export const SUPABASE_URL = 'https://knpiimncwcolpuexphbu.supabase.co';
+export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtucGlpbW5jd2NvbHB1ZXhwaGJ1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTIwMTIsImV4cCI6MjExMjQ4ODAxMn0.dAr0bdM4lZ9MIktx3b97ouzf0CM4xcBf4MKqGDvDfmk';
 
 // The day it all began (YYYY-MM-DD). Powers the day counter.
 export const TOGETHER_SINCE = '2025-12-10'; // first WhatsApp message — change if your 'day one' is different

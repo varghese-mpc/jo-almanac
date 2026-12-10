@@ -1,8 +1,6 @@
 -- ============================================================
 --  The Jo & Varghese Almanac — database schema
 --  Paste this whole file into Supabase → SQL Editor → Run.
---  Before running, replace the two emails in the `members`
---  insert at the bottom with your real login emails.
 -- ============================================================
 
 -- Who is allowed in. Only these two emails can read or write anything.
@@ -115,7 +113,7 @@ exception when others then null; end $$;
 --  refuses to return before the unlock date (India time).
 -- ============================================================
 create or replace function today_ist() returns date
-language sql stable as $$ select (now() at time zone 'Asia/Kolkata')::date $$;
+language sql stable set search_path = public as $$ select (now() at time zone 'Asia/Kolkata')::date $$;
 
 create table if not exists treasures (
   id          uuid primary key default gen_random_uuid(),
@@ -187,8 +185,31 @@ create policy "treasure photos write" on storage.objects for insert with check (
 drop policy if exists "treasure photos delete" on storage.objects;
 create policy "treasure photos delete" on storage.objects for delete using (bucket_id = 'treasures' and is_member());
 
--- ---------- The two of you (EDIT THESE EMAILS) ----------
-insert into members (email, name) values
-  ('varghese@example.com', 'Varghese'),
-  ('jo@example.com',       'Jo')
+-- ---------- Invites (Jo joins through a private link) ----------
+create table if not exists invites (
+  code        text primary key,
+  name        text not null,
+  claimed_by  text,
+  claimed_at  timestamptz
+);
+alter table invites enable row level security;   -- no policies: functions only
+
+create or replace function claim_invite(c text) returns text
+language plpgsql security definer set search_path = public as $$
+declare inv invites; who text := auth.jwt() ->> 'email';
+begin
+  if who is null then return null; end if;
+  select * into inv from invites where code = c and claimed_at is null for update;
+  if not found then return null; end if;
+  insert into members (email, name) values (who, inv.name) on conflict do nothing;
+  update invites set claimed_by = who, claimed_at = now() where code = c;
+  return inv.name;
+end $$;
+
+-- Functions are callable by signed-in users only (not anonymous visitors).
+revoke execute on function claim_invite(text), open_treasure(uuid), hidden_treasure_count(), is_member() from public, anon;
+grant execute on function claim_invite(text), open_treasure(uuid), hidden_treasure_count(), is_member() to authenticated;
+
+-- ---------- Varghese (Jo is added via invite; create her invite separately) ----------
+insert into members (email, name) values ('vgmonly1@gmail.com', 'Varghese')
 on conflict (email) do update set name = excluded.name;

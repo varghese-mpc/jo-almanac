@@ -50,6 +50,11 @@ async function supabaseBackend() {
       if (!m) return { email, name: null, notMember: true };
       return { email, name: m.name };
     },
+    async claimInvite(code) {
+      const { data, error } = await sb.rpc('claim_invite', { c: code });
+      if (error) throw error;
+      return data || null;
+    },
     nameOf(email) { return members.find(m => m.email === email)?.name || 'Someone'; },
     async list(table, { order = 'created_at', asc = false } = {}) {
       const { data, error } = await sb.from(table).select('*').order(order, { ascending: asc });
@@ -152,6 +157,7 @@ function previewBackend() {
     async session() { return { preview: true }; },
     async signIn() {},
     async signOut() {},
+    async claimInvite() { return 'Jo'; },
     async me() {
       const email = meEmail();
       return { email, name: api.nameOf(email) };

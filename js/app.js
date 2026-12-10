@@ -57,14 +57,27 @@ async function route() {
   refreshBadges();
 }
 
+// ---------- invite link (#/join/<code>) ----------
+// The magic-link redirect drops the hash, so stash the code first.
+const INVITE_KEY = 'almanac-invite';
+{
+  const m = location.hash.match(/^#/?join/([^/?#]+)/);
+  if (m) {
+    try { localStorage.setItem(INVITE_KEY, decodeURIComponent(m[1])); } catch {}
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+}
+const storedInvite = () => { try { return localStorage.getItem(INVITE_KEY); } catch { return null; } };
+
 // ---------- login ----------
 function showLogin(msg = '') {
   $('#tabs').hidden = true;
+  const invited = !!storedInvite();
   view.innerHTML = `
     <div class="login card">
-      <p class="eyebrow">Members only</p>
-      <h2 style="margin:8px 0 6px">Two readers, one almanac.</h2>
-      <p>Enter your email and we'll send you a magic link.</p>
+      <p class="eyebrow">${invited ? 'A private invitation' : 'Members only'}</p>
+      <h2 style="margin:8px 0 6px">${invited ? 'Welcome, Jo ♥' : 'Two readers, one almanac.'}</h2>
+      <p>${invited ? "Enter your email and we'll send a magic link." : "Enter your email and we'll send you a magic link."}</p>
       <form id="login-form">
         <input type="email" name="email" required placeholder="you@example.com" autocomplete="email">
         <button class="btn" style="width:100%;margin-top:12px">Send my link</button>
@@ -85,6 +98,12 @@ function showLogin(msg = '') {
 async function boot() {
   me = await db.me();
   if (!me) return showLogin();
+  if (me.notMember && storedInvite()) {
+    try {
+      const who = await db.claimInvite(storedInvite());
+      if (who) { localStorage.removeItem(INVITE_KEY); location.reload(); return; }
+    } catch (e) { console.error(e); }
+  }
   if (me.notMember) {
     showLogin(`${me.email} isn't on the guest list. (Add it to the members table.)`);
     return;
