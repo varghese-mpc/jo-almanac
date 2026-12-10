@@ -1,59 +1,83 @@
-import { esc, $, $$, sheet, toast, parseDay, shortDay, longDate, lightbox, wirePhotoPreview, empty } from '../ui.js';
+import { esc, $, $$, sheet, toast, parseDay, longDate, lightbox, wirePhotoPreview } from '../ui.js';
+import { deck } from '../deck.js';
+
+const TONES = ['gold', 'blush', 'sky', 'cream', 'sage', 'wine', 'ink'];
 
 const form = (f = {}) => `
   <label class="f">What was the first?<input type="text" name="title" required placeholder="First trip to the hills" value="${esc(f.title)}"></label>
   <label class="f">When<input type="date" name="date" required value="${esc(f.date || '')}"></label>
   <label class="f">The story<textarea name="story" placeholder="A line or two you'll want to read in ten years.">${esc(f.story)}</textarea></label>
-  <label class="f">Photos</label>
-  <label class="file-btn">📷 ${f.id ? 'Add more photos' : 'Choose photos'}<input type="file" name="photos" accept="image/*" multiple></label>
+  <label class="file-btn">📷 ${f.id ? 'Add more photos' : 'Add photos'}<input type="file" name="photos" accept="image/*" multiple></label>
   <div class="photo-preview"></div>`;
 
-let mode = 'timeline';
+let mode = 'deck';
+let pos = 0;
 
 export async function render(el, ctx) {
   const { db } = ctx;
   const firsts = await db.list('firsts', { order: 'date', asc: true });
   const urls = {};
   await Promise.all(firsts.flatMap(f => (f.photos || []).map(async p => (urls[p] = await db.photoUrl(p)))));
-
-  const gallery = f => {
-    const ps = f.photos || [];
-    if (!ps.length) return '';
-    const shown = ps.slice(0, 6);
-    return `<div class="gallery n${Math.min(shown.length, 3)}">${shown.map((p, i) => `
-      <button data-lb="${esc(f.id)}" data-i="${i}"><img loading="lazy" src="${esc(urls[p])}" alt=""></button>`).join('')}</div>
-      ${ps.length > 6 ? `<p style="font-size:13px;color:var(--ink-3);margin-top:6px">+${ps.length - 6} more</p>` : ''}`;
-  };
-
-  let lastYear = null;
-  const timeline = firsts.map(f => {
-    const y = f.date.slice(0, 4);
-    const yh = y !== lastYear ? `<div class="tl-year">${y}</div>` : '';
-    lastYear = y;
-    return `${yh}<article class="tl-item">
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <span class="tl-date">${esc(shortDay(parseDay(f.date)))}</span>
-        <button class="icon-btn" data-edit="${esc(f.id)}" aria-label="Edit">✎</button>
-      </div>
-      <h3>${esc(f.title)}</h3>
-      ${f.story ? `<p>${esc(f.story)}</p>` : ''}
-      ${gallery(f)}
-    </article>`;
-  }).join('');
-
   const allPhotos = firsts.flatMap(f => (f.photos || []).map(p => ({ f, p })));
-  const wall = allPhotos.map(({ f, p }, i) => `
-    <figure data-wall="${i}"><img loading="lazy" src="${esc(urls[p])}" alt=""><figcaption>${esc(f.title)} · ${esc(f.date.slice(0, 4))}</figcaption></figure>`).join('');
+  const years = [...new Set(firsts.map(f => f.date.slice(0, 4)))];
 
   el.innerHTML = `
     <div class="sec-head">
-      <div><p class="eyebrow">Part II</p><h2>The Calendar of Firsts</h2><p>${firsts.length ? `${firsts.length} firsts, ${allPhotos.length} photographs.` : 'Where it all started, and everything after.'}</p></div>
-      <button class="btn small" id="add">+ First</button>
+      <div><p class="eyebrow">The Calendar of</p><h2>Firsts</h2></div>
+      <div style="display:flex;gap:8px">
+        ${allPhotos.length ? `<button class="btn small ghost" id="mode">${mode === 'deck' ? 'Photo wall' : 'Cards'}</button>` : ''}
+        <button class="btn small" id="add">+</button>
+      </div>
     </div>
-    ${allPhotos.length ? `<div style="margin-bottom:16px"><div class="view-toggle"><button data-mode="timeline" class="${mode === 'timeline' ? 'on' : ''}">Timeline</button><button data-mode="wall" class="${mode === 'wall' ? 'on' : ''}">Photo wall</button></div></div>` : ''}
-    ${!firsts.length ? empty('The first page is blank', 'Add the day you met, then keep going.') :
-      mode === 'wall' && allPhotos.length ? `<div class="wall">${wall}</div>` : `<div class="timeline">${timeline}</div>`}
-  `;
+    ${mode === 'deck' && years.length > 1 ? `<div class="pills">${years.map(y => `<button class="pill" data-year="${y}">${y}</button>`).join('')}</div>` : ''}
+    <div id="d"></div>`;
+
+  if (mode === 'wall') {
+    $('#d', el).innerHTML = `<div class="wall">${allPhotos.map(({ f, p }, i) => `
+      <figure data-wall="${i}"><img loading="lazy" src="${esc(urls[p])}" alt=""><figcaption>${esc(f.title)} · ${esc(f.date.slice(0, 4))}</figcaption></figure>`).join('')}</div>`;
+    $$('[data-wall]', el).forEach(fig => (fig.onclick = () => lightbox(allPhotos.map(x => urls[x.p]), Number(fig.dataset.wall))));
+  } else {
+    const photoIdx = new Map();
+    const d = deck($('#d', el), firsts, {
+      start: pos,
+      tone: f => (f.photos?.length ? 'photo' : TONES[firsts.indexOf(f) % TONES.length]),
+      stamps: { left: 'NEXT', right: '♥' },
+      front: f => {
+        const ps = f.photos || [];
+        const date = `<span class="ph-date">${esc(longDate(parseDay(f.date)))}</span>`;
+        const edit = `<button class="card-edit" data-edit="${esc(f.id)}" aria-label="Edit">✎</button>`;
+        if (!ps.length) return `${edit}
+          <p class="card-eyebrow">${esc(longDate(parseDay(f.date)))}</p>
+          <div class="card-center"><div class="card-title">${esc(f.title)}</div>
+          ${f.story ? `<p class="card-body" style="margin-top:16px;font-size:18px">${esc(f.story)}</p>` : ''}</div>
+          <p class="card-foot">No. ${firsts.indexOf(f) + 1} of ${firsts.length}</p>`;
+        return `${edit}
+          <div class="ph-wrap">${ps.map((p, k) => `<img src="${esc(urls[p])}" class="${k === 0 ? 'on' : ''}" alt="" draggable="false">`).join('')}</div>
+          ${ps.length > 1 ? `<div class="ph-bars">${ps.map((_, k) => `<i class="${k === 0 ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+          <div class="ph-shade"></div>
+          <div class="ph-text">${date}<div class="card-title" style="margin-top:6px">${esc(f.title)}</div>${f.story ? `<p>${esc(f.story)}</p>` : ''}</div>`;
+      },
+      // Tinder-style: tap the left/right side of a photo card to flip through photos.
+      onTap: (f, e, card) => {
+        const ps = f.photos || [];
+        if (!ps.length) return false;
+        const r = card.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width;
+        let k = photoIdx.get(f.id) || 0;
+        if (x < 0.33) k = Math.max(0, k - 1);
+        else if (x > 0.67) k = Math.min(ps.length - 1, k + 1);
+        else { lightbox(ps.map(p => urls[p]), k); return true; }
+        photoIdx.set(f.id, k);
+        card.querySelectorAll('.ph-wrap img').forEach((im, j) => im.classList.toggle('on', j === k));
+        card.querySelectorAll('.ph-bars i').forEach((b, j) => b.classList.toggle('on', j <= k));
+        return true;
+      },
+      onSwipe: () => { pos = d.index; },
+      end: () => `<div class="deck-end"><p class="empty-orn">✦</p><h3>${firsts.length ? 'And then… today.' : 'The first page is blank'}</h3>
+        <p>${firsts.length ? 'More firsts are on their way.' : 'Add the day you met, then keep going.'}</p>${firsts.length ? '<button class="btn small" data-restart>From the beginning</button>' : ''}</div>`,
+    });
+    $$('[data-year]', el).forEach(b => (b.onclick = () => { pos = firsts.findIndex(f => f.date.startsWith(b.dataset.year)); d.go(pos); }));
+  }
 
   const edit = async f => {
     const fd = await sheet(f ? 'Edit this first' : 'A new first', form(f || {}) + (f ? `<p style="margin-top:14px"><button type="button" class="btn small ghost" id="del">Delete</button></p>` : ''), {
@@ -65,7 +89,6 @@ export async function render(el, ctx) {
           await Promise.all((f.photos || []).map(p => db.removePhoto(p)));
           await db.remove('firsts', f.id);
           $('[data-cancel]', form).click();
-          toast('Removed');
           render(el, ctx);
         };
       },
@@ -84,12 +107,11 @@ export async function render(el, ctx) {
     } catch (e) { toast(e.message); }
   };
 
+  el.onclick = e => {
+    const b = e.target.closest('[data-edit]');
+    if (b) edit(firsts.find(f => f.id === b.dataset.edit));
+  };
   $('#add', el).onclick = () => edit(null);
-  $$('[data-edit]', el).forEach(b => (b.onclick = () => edit(firsts.find(f => f.id === b.dataset.edit))));
-  $$('[data-mode]', el).forEach(b => (b.onclick = () => { mode = b.dataset.mode; render(el, ctx); }));
-  $$('[data-lb]', el).forEach(b => (b.onclick = () => {
-    const f = firsts.find(x => x.id === b.dataset.lb);
-    lightbox(f.photos.map(p => urls[p]), Number(b.dataset.i));
-  }));
-  $$('[data-wall]', el).forEach(fig => (fig.onclick = () => lightbox(allPhotos.map(x => urls[x.p]), Number(fig.dataset.wall))));
+  const m = $('#mode', el);
+  if (m) m.onclick = () => { mode = mode === 'deck' ? 'wall' : 'deck'; render(el, ctx); };
 }

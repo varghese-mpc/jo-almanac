@@ -1,7 +1,8 @@
 import { esc, $, sheet, toast, parseDay, longDate, shortDay, empty } from '../ui.js';
 import { parseChat } from '../whatsapp.js';
+import { deck } from '../deck.js';
 
-const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const fmt = n => Number(n || 0).toLocaleString();
 const ld = s => (s ? longDate(parseDay(s)) : '—');
 
@@ -16,92 +17,86 @@ async function readChatFile(file) {
   return file.text();
 }
 
+// Each stat becomes a "year in review" card.
+function cards(S) {
+  const A = S.alias || {};
+  const jo = Object.keys(A).find(k => A[k] === 'Jo') || S.people[0];
+  const vg = Object.keys(A).find(k => A[k] === 'Varghese') || S.people[1];
+  const nm = p => A[p] || p;
+  const sum = o => (o[jo] || 0) + (o[vg] || 0);
+  const pct = (a, b) => Math.round((100 * (a || 0)) / ((a || 0) + (b || 0) || 1));
+  const maxH = Math.max(...S.hours);
+  const peakHour = S.hours.indexOf(maxH);
+  const hourLbl = h => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
+  const months = [];
+  for (let d = new Date(S.firstDate.slice(0, 7) + '-01T00:00:00'); d <= new Date(S.lastDate + 'T00:00:00'); d.setMonth(d.getMonth() + 1)) {
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    months.push([k, S.months[k] || 0]);
+  }
+  const maxM = Math.max(...months.map(m => m[1]));
+  const bars = (vals, max, hi) => `<div class="bars" style="height:120px">${vals.map((v, i) => `<div class="${i === hi ? 'hi' : ''}" style="height:${(100 * v) / (max || 1)}%"></div>`).join('')}</div>`;
+  const big = (eyebrow, num, line, tone, extra = '') => ({ tone, html: `<p class="card-eyebrow">${eyebrow}</p>
+    <div class="card-center"><div class="card-big">${num}</div><p class="card-lede" style="margin-top:14px">${line}</p>${extra}</div>` });
+  const first = (o, label) => nm((o[jo] || 0) >= (o[vg] || 0) ? jo : vg);
+
+  const out = [
+    { tone: 'ink', html: `<div class="card-center"><p class="card-eyebrow">The Almanac presents</p>
+      <div class="card-title" style="margin:18px 0 12px">Our year<br>in numbers</div>
+      <p class="card-lede">${esc(ld(S.firstDate))} — ${esc(ld(S.lastDate))}</p></div><p class="card-foot">swipe →</p>` },
+    big('Messages', fmt(S.total), 'sent between the two of you.', 'wine'),
+    { tone: 'cream', html: `<p class="card-eyebrow">Who talks more?</p>
+      <div class="card-center">
+        <div style="display:flex;justify-content:space-between;align-items:end"><div><div class="card-big" style="font-size:72px;color:var(--accent)">${pct(S.by[jo], S.by[vg])}%</div><b>${esc(nm(jo))}</b></div>
+        <div style="text-align:right"><div class="card-big" style="font-size:72px;color:var(--sage)">${pct(S.by[vg], S.by[jo])}%</div><b>${esc(nm(vg))}</b></div></div>
+        <div class="split" style="height:16px;margin-top:18px"><span style="flex:${S.by[jo] || 0}"></span><span style="flex:${S.by[vg] || 0}"></span></div>
+        <p class="card-body" style="margin-top:14px;opacity:.8">${fmt(S.by[jo])} vs ${fmt(S.by[vg])}. Close enough to call it love.</p></div>` },
+    big('The streak', fmt(S.streak.len), `days in a row without missing a day.<br><small style="opacity:.75">${esc(shortDay(parseDay(S.streak.from)))} – ${esc(ld(S.streak.to))}</small>`, 'gold'),
+    big('Talked on', fmt(S.activeDays), `of ${fmt(S.spanDays)} days.`, 'sage'),
+    { tone: 'sky', html: `<p class="card-eyebrow">Your hour</p><div class="card-center"><div class="card-big">${hourLbl(peakHour)}</div>
+      <p class="card-lede" style="margin:10px 0 18px">is when you talk the most.</p>${bars(S.hours, maxH, peakHour)}
+      <div class="bars-axis"><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span></div></div>` },
+    { tone: 'blush', html: `<p class="card-eyebrow">Month by month</p><div class="card-center">
+      ${bars(months.map(m => m[1]), maxM, months.findIndex(m => m[1] === maxM))}
+      <div class="bars-axis"><span>${esc(months[0]?.[0] || '')}</span><span>${esc(months.at(-1)?.[0] || '')}</span></div>
+      <p class="card-lede" style="margin-top:16px">The busiest was ${esc(new Date(months.find(m => m[1] === maxM)[0] + '-01T00:00').toLocaleString('en', { month: 'long', year: 'numeric' }))}.</p></div>` },
+    big('The busiest day', fmt(S.busiest[0]?.[1]), `messages on ${esc(ld(S.busiest[0]?.[0]))}.`, 'wine'),
+    big('“I love you”', fmt(sum(S.love)), `times, in writing.${S.firstLove ? `<br><small style="opacity:.75">The first: ${esc(ld(S.firstLove.date))}</small>` : ''}`, 'blush'),
+    big('Night owl', esc(first(S.late)), `${fmt(Math.max(S.late[jo] || 0, S.late[vg] || 0))} messages after midnight.`, 'ink'),
+    big('Texts first', esc(first(S.firstOfDay)), `on ${fmt(Math.max(S.firstOfDay[jo] || 0, S.firstOfDay[vg] || 0))} days.`, 'gold'),
+    big('Reply speed', `${fmt(S.avgReply[jo])}<small style="font-size:.4em"> / </small>${fmt(S.avgReply[vg])}`, `average minutes to reply (${esc(nm(jo))} / ${esc(nm(vg))}).`, 'sky'),
+    big('Chattiest day', esc(WD[S.weekdays.indexOf(Math.max(...S.weekdays))]), 'of the week.', 'sage'),
+    big('Shared', fmt(sum(S.media)), 'photos, voice notes and stickers.', 'cream'),
+    { tone: 'cream', html: `<p class="card-eyebrow">Your emoji</p><div class="card-center">
+      <div style="font-size:84px;line-height:1">${esc(S.topEmojis[0]?.[0] || '♥')}</div>
+      <p class="card-lede" style="margin:12px 0 18px">${fmt(S.topEmojis[0]?.[1])} times. Then:</p>
+      <div class="emoji-row" style="font-size:30px">${S.topEmojis.slice(1, 9).map(e => esc(e[0])).join('')}</div>
+      <p class="card-body" style="margin-top:16px;opacity:.8">${esc(nm(jo))}: ${(S.topEmojisBy[jo] || []).slice(0, 3).map(e => esc(e[0])).join(' ')} · ${esc(nm(vg))}: ${(S.topEmojisBy[vg] || []).slice(0, 3).map(e => esc(e[0])).join(' ')}</p></div>` },
+  ];
+  const nick = Object.entries(S.nick || {}).map(([n, by]) => [n, Object.values(by).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (nick.length) out.push({ tone: 'ink', html: `<p class="card-eyebrow">Most-said names</p><div class="card-center">
+    <div class="card-title" style="font-size:44px">${esc(nick[0][0])}</div><p class="card-lede" style="margin:8px 0 16px">${fmt(nick[0][1])} times.</p>
+    <ol class="rank">${nick.slice(1).map(([n, c]) => `<li><span>${esc(n)}</span><span>${fmt(c)}×</span></li>`).join('')}</ol></div>` });
+  out.push({ tone: 'wine', html: `<div class="card-center"><p class="card-eyebrow">And the biggest number</p>
+    <div class="card-big" style="margin:16px 0">∞</div><p class="card-lede">Everything we haven't said yet.</p></div>` });
+  return out;
+}
+
 export async function render(el, ctx) {
   const { db } = ctx;
   const rec = await db.get('records', 'whatsapp').catch(() => null);
   const S = rec?.data;
+  const importBtn = `<label class="btn small ${S ? 'ghost' : ''}" style="cursor:pointer">${S ? 'Re-import' : 'Import chat'}<input type="file" id="chat" accept=".txt,.zip" hidden></label>`;
 
-  const importBtn = `<label class="btn small" style="cursor:pointer">${S ? 'Re-import' : 'Import chat'}<input type="file" id="chat" accept=".txt,.zip" hidden></label>`;
+  el.innerHTML = `
+    <div class="sec-head"><div><p class="eyebrow">Records &amp; statistics</p><h2>Our year</h2></div>${importBtn}</div>
+    <div id="d">${S ? '' : empty('No records yet', 'On WhatsApp: open the chat → ⋮ → More → Export chat → Without media. Then import the file here.') +
+      '<p class="privacy-note" style="text-align:center">The chat is read on this device only. Just the totals are saved.</p>'}</div>`;
 
-  if (!S) {
-    el.innerHTML = `
-      <div class="sec-head"><div><p class="eyebrow">Part V</p><h2>Records &amp; Statistics</h2><p>The numbers behind the two of you.</p></div></div>
-      ${empty('No records yet', 'On WhatsApp: open your chat → ⋮ → More → Export chat → Without media. Then import the file here.', importBtn)}
-      <p class="privacy-note" style="text-align:center">The chat is read on this device only. Just the totals are saved.</p>`;
-  } else {
-    const A = S.alias || {};
-    const [p1, p2] = S.people;
-    const nm = p => A[p] || p;
-    const jo = Object.keys(A).find(k => A[k] === 'Jo') || p1;
-    const vg = Object.keys(A).find(k => A[k] === 'Varghese') || p2;
-    const pct = (a, b) => Math.round((100 * (a || 0)) / ((a || 0) + (b || 0) || 1));
-    const maxH = Math.max(...S.hours), maxW = Math.max(...S.weekdays);
-    const peakHour = S.hours.indexOf(maxH);
-    const hourLbl = h => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
-    const months = [];
-    for (let d = new Date(S.firstDate.slice(0, 7) + '-01T00:00:00'); d <= new Date(S.lastDate + 'T00:00:00'); d.setMonth(d.getMonth() + 1)) {
-      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      months.push([k, S.months[k] || 0]);
-    }
-    const maxM = Math.max(...months.map(m => m[1]));
-    const nickRows = Object.entries(S.nick || {}).map(([n, by]) => [n, Object.values(by).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1]).slice(0, 8);
-    const loveTot = (S.love[jo] || 0) + (S.love[vg] || 0);
-
-    el.innerHTML = `
-      <div class="sec-head">
-        <div><p class="eyebrow">Part V</p><h2>Records &amp; Statistics</h2><p>From ${esc(ld(S.firstDate))} to ${esc(ld(S.lastDate))}.</p></div>
-        ${importBtn}
-      </div>
-
-      <div class="stat-grid">
-        <div class="stat"><div class="v">${fmt(S.total)}</div><div class="k">messages sent</div></div>
-        <div class="stat"><div class="v">${fmt(S.activeDays)}</div><div class="k">days you talked, out of ${fmt(S.spanDays)}</div></div>
-        <div class="stat"><div class="v">${fmt(S.streak.len)}</div><div class="k">day streak, longest<br>${esc(shortDay(parseDay(S.streak.from)))} – ${esc(ld(S.streak.to))}</div></div>
-        <div class="stat"><div class="v">${fmt(loveTot)}</div><div class="k">“I love you”s and counting</div></div>
-        <div class="stat"><div class="v">${fmt((S.media[jo] || 0) + (S.media[vg] || 0))}</div><div class="k">photos, voice notes &amp; stickers</div></div>
-        <div class="stat"><div class="v">${hourLbl(peakHour)}</div><div class="k">your favourite hour to talk</div></div>
-
-        <div class="stat wide">
-          <div class="k" style="margin:0">Who talks more?</div>
-          <div class="split"><span style="flex:${S.by[jo] || 0}"></span><span style="flex:${S.by[vg] || 0}"></span></div>
-          <div class="split-legend"><span><b>${esc(nm(jo))}</b> ${pct(S.by[jo], S.by[vg])}% · ${fmt(S.by[jo])}</span><span>${fmt(S.by[vg])} · ${pct(S.by[vg], S.by[jo])}% <b>${esc(nm(vg))}</b></span></div>
-        </div>
-
-        <div class="stat wide">
-          <div class="k" style="margin:0">Around the clock</div>
-          <div class="bars">${S.hours.map((h, i) => `<div class="${i === peakHour ? 'hi' : ''}" style="height:${(100 * h) / maxH}%" title="${hourLbl(i)}: ${h}"></div>`).join('')}</div>
-          <div class="bars-axis"><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span></div>
-        </div>
-
-        <div class="stat wide">
-          <div class="k" style="margin:0">Month by month</div>
-          <div class="bars">${months.map(([m, n]) => `<div class="${n === maxM ? 'hi' : ''}" style="height:${(100 * n) / maxM}%" title="${m}: ${n}"></div>`).join('')}</div>
-          <div class="bars-axis"><span>${esc(months[0]?.[0] || '')}</span><span>${esc(months.at(-1)?.[0] || '')}</span></div>
-        </div>
-
-        <div class="stat"><div class="v">${esc(WD[S.weekdays.indexOf(maxW)])}</div><div class="k">chattiest day of the week</div></div>
-        <div class="stat"><div class="v">${fmt(S.busiest[0]?.[1])}</div><div class="k">messages on your busiest day, ${esc(ld(S.busiest[0]?.[0]))}</div></div>
-        <div class="stat"><div class="v">${esc(nm((S.firstOfDay[jo] || 0) >= (S.firstOfDay[vg] || 0) ? jo : vg))}</div><div class="k">usually texts first (${fmt(Math.max(S.firstOfDay[jo] || 0, S.firstOfDay[vg] || 0))} days)</div></div>
-        <div class="stat"><div class="v">${esc(nm((S.late[jo] || 0) >= (S.late[vg] || 0) ? jo : vg))}</div><div class="k">the night owl — ${fmt(Math.max(S.late[jo] || 0, S.late[vg] || 0))} messages after midnight</div></div>
-        <div class="stat"><div class="v">${fmt(S.avgReply[jo])}<small style="font-size:14px"> / </small>${fmt(S.avgReply[vg])}</div><div class="k">avg minutes to reply (${esc(nm(jo))} / ${esc(nm(vg))})</div></div>
-        <div class="stat"><div class="v">${fmt((S.morning[jo] || 0) + (S.morning[vg] || 0))}</div><div class="k">good mornings · ${fmt((S.night[jo] || 0) + (S.night[vg] || 0))} good nights</div></div>
-        ${S.firstLove ? `<div class="stat wide"><div class="k" style="margin:0">First “I love you” in writing</div><div class="v" style="font-size:22px;margin-top:6px">${esc(ld(S.firstLove.date))}</div></div>` : ''}
-
-        <div class="stat wide">
-          <div class="k" style="margin:0">Most-used emoji</div>
-          <div class="emoji-row">${S.topEmojis.slice(0, 10).map(e => `<span title="${e[1]}">${esc(e[0])}</span>`).join('')}</div>
-          <div class="split-legend" style="margin-top:10px">
-            <span>${esc(nm(jo))}: ${(S.topEmojisBy[jo] || []).slice(0, 3).map(e => esc(e[0])).join(' ')}</span>
-            <span>${esc(nm(vg))}: ${(S.topEmojisBy[vg] || []).slice(0, 3).map(e => esc(e[0])).join(' ')}</span>
-          </div>
-        </div>
-
-        ${nickRows.length ? `<div class="stat wide"><div class="k" style="margin:0">Most-used names (from the Lexicon)</div>
-          <ol class="rank">${nickRows.map(([n, c]) => `<li><span>${esc(n)}</span><span>${fmt(c)}×</span></li>`).join('')}</ol></div>` : ''}
-      </div>
-      <p class="privacy-note" style="margin-top:16px">Imported ${esc(ld(S.importedAt.slice(0, 10)))}. The chat itself never leaves the device; only these totals are saved.</p>
-    `;
-  }
+  if (S) deck($('#d', el), cards(S), {
+    front: c => c.html, tone: c => c.tone,
+    stamps: { left: 'NEXT', right: '♥' },
+    end: () => `<div class="deck-end"><p class="empty-orn">№</p><h3>That's the year.</h3><p>Here's to the next one.</p><button class="btn small" data-restart>Watch again</button></div>`,
+  });
 
   $('#chat', el).onchange = async e => {
     const file = e.target.files[0];
@@ -109,7 +104,7 @@ export async function render(el, ctx) {
     try {
       toast('Reading the chat…');
       const text = await readChatFile(file);
-      const names = (await db.list('names')).map(n => n.name);
+      const names = (await db.list('names')).map(n => n.name.replace(/\s*\(.*\)$/, ''));
       const data = parseChat(text, { nicknames: names });
       const [a, b] = data.people;
       const fd = await sheet('Who is who?', `

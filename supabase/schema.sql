@@ -46,8 +46,10 @@ create table if not exists moments (
   author      text not null default (auth.jwt() ->> 'email'),
   note        text,
   photo       text,
+  reactions   jsonb default '{}'::jsonb,   -- { email: emoji }
   created_at  timestamptz default now()
 );
+alter table moments add column if not exists reactions jsonb default '{}'::jsonb;
 
 -- Sticky notes left for the other person.
 create table if not exists notes (
@@ -103,6 +105,87 @@ exception when others then null; end $$;
 do $$ begin
   alter publication supabase_realtime add table notes;
 exception when others then null; end $$;
+
+
+-- ============================================================
+--  The Treasure Chest
+--  'dated'  : she can see a locked chest with a countdown.
+--  'hidden' : invisible until its day; she finds it by opening the app.
+--  Contents live in a separate table that the database itself
+--  refuses to return before the unlock date (India time).
+-- ============================================================
+create or replace function today_ist() returns date
+language sql stable as $$ select (now() at time zone 'Asia/Kolkata')::date $$;
+
+create table if not exists treasures (
+  id          uuid primary key default gen_random_uuid(),
+  author      text not null default (auth.jwt() ->> 'email'),
+  recipient   text not null,
+  kind        text not null default 'dated' check (kind in ('dated','hidden')),
+  unlock_on   date not null,
+  title       text,          -- shown on the locked chest, e.g. "For a rainy day"
+  hint        text,
+  opened_at   timestamptz,
+  created_at  timestamptz default now()
+);
+
+create table if not exists treasure_contents (
+  id     uuid primary key references treasures(id) on delete cascade,
+  body   text,
+  photo  text,
+  link   text
+);
+
+alter table treasures enable row level security;
+alter table treasure_contents enable row level security;
+
+drop policy if exists "see treasures" on treasures;
+create policy "see treasures" on treasures for select using (
+  is_member() and (
+    author = auth.jwt() ->> 'email'
+    or (recipient = auth.jwt() ->> 'email' and (kind = 'dated' or unlock_on <= today_ist()))
+  ));
+drop policy if exists "plant treasures" on treasures;
+create policy "plant treasures" on treasures for insert with check (is_member() and author = auth.jwt() ->> 'email');
+drop policy if exists "edit own treasures" on treasures;
+create policy "edit own treasures" on treasures for update using (author = auth.jwt() ->> 'email');
+drop policy if exists "remove own treasures" on treasures;
+create policy "remove own treasures" on treasures for delete using (author = auth.jwt() ->> 'email');
+
+drop policy if exists "see unlocked contents" on treasure_contents;
+create policy "see unlocked contents" on treasure_contents for select using (
+  exists (select 1 from treasures t where t.id = treasure_contents.id and (
+    t.author = auth.jwt() ->> 'email'
+    or (t.recipient = auth.jwt() ->> 'email' and t.unlock_on <= today_ist()))));
+drop policy if exists "author writes contents" on treasure_contents;
+create policy "author writes contents" on treasure_contents for all
+  using (exists (select 1 from treasures t where t.id = treasure_contents.id and t.author = auth.jwt() ->> 'email'))
+  with check (exists (select 1 from treasures t where t.id = treasure_contents.id and t.author = auth.jwt() ->> 'email'));
+
+-- The recipient may only mark an unlocked treasure as opened.
+create or replace function open_treasure(tid uuid) returns void
+language sql security definer set search_path = public as $$
+  update treasures set opened_at = coalesce(opened_at, now())
+  where id = tid and recipient = auth.jwt() ->> 'email' and unlock_on <= today_ist();
+$$;
+
+-- How many hidden treasures are still waiting (count only, no dates).
+create or replace function hidden_treasure_count() returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from treasures
+  where recipient = auth.jwt() ->> 'email' and kind = 'hidden' and unlock_on > today_ist();
+$$;
+
+-- Treasure photos: a separate private bucket, readable only once unlocked.
+insert into storage.buckets (id, name, public) values ('treasures', 'treasures', false)
+on conflict (id) do nothing;
+drop policy if exists "treasure photos read" on storage.objects;
+create policy "treasure photos read" on storage.objects for select using (
+  bucket_id = 'treasures' and exists (select 1 from treasure_contents c where c.photo = storage.objects.name));
+drop policy if exists "treasure photos write" on storage.objects;
+create policy "treasure photos write" on storage.objects for insert with check (bucket_id = 'treasures' and is_member());
+drop policy if exists "treasure photos delete" on storage.objects;
+create policy "treasure photos delete" on storage.objects for delete using (bucket_id = 'treasures' and is_member());
 
 -- ---------- The two of you (EDIT THESE EMAILS) ----------
 insert into members (email, name) values

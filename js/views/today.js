@@ -1,96 +1,106 @@
 import { TOGETHER_SINCE, BIRTHDAY } from '../config.js';
-import { esc, parseDay, isoDay, longDate, monthYear } from '../ui.js';
+import { esc, parseDay, isoDay, longDate } from '../ui.js';
 import { forecastFor, dayRand } from '../forecast.js';
+import { deck, confetti } from '../deck.js';
 
 export async function render(el, { db, me, refreshBadges }) {
   const now = new Date();
   const todayIso = isoDay(now);
-  const [names, firsts, extra, unread] = await Promise.all([
-    db.list('names', { order: 'first_used', asc: true }),
+  const [names, firsts, extra, unread, treasures] = await Promise.all([
+    db.list('names', { order: 'created_at', asc: true }),
     db.list('firsts', { order: 'date', asc: true }),
     db.get('records', 'forecast').catch(() => null),
     refreshBadges(),
+    db.treasures().catch(() => []),
   ]);
 
   const start = parseDay(TOGETHER_SINCE);
   const days = Math.floor((parseDay(todayIso) - start) / 86400000) + 1;
   const fc = forecastFor(todayIso, names, extra?.data?.lines || []);
-
-  // On this day: same month & day in an earlier year.
   const md = todayIso.slice(5);
   const otd = firsts.filter(f => f.date.slice(5) === md && f.date < todayIso);
-  // Otherwise, the next anniversary coming up.
+  const word = names.length ? names[Math.floor(dayRand('word' + todayIso)() * names.length)] : null;
+  const other = me.name === 'Jo' ? 'Varghese' : 'Jo';
+  const found = treasures.filter(t => t.recipient === me.email && t.unlocked && !t.opened_at);
+
   let upcoming = null;
   if (!otd.length && firsts.length) {
-    const withNext = firsts.map(f => {
+    upcoming = firsts.map(f => {
       let next = parseDay(`${now.getFullYear()}-${f.date.slice(5)}`);
       if (next < parseDay(todayIso)) next = parseDay(`${now.getFullYear() + 1}-${f.date.slice(5)}`);
       return { f, next, inDays: Math.round((next - parseDay(todayIso)) / 86400000) };
-    }).sort((a, b) => a.inDays - b.inDays);
-    upcoming = withNext[0];
+    }).sort((a, b) => a.inDays - b.inDays)[0];
   }
 
-  // Word of the day from the Lexicon.
-  const word = names.length ? names[Math.floor(dayRand('word' + todayIso)() * names.length)] : null;
+  const cards = [];
+  if (md === BIRTHDAY) cards.push({ tone: 'wine', confetti: true, html: `
+    <div class="card-center"><p class="card-eyebrow">A public holiday in this almanac</p>
+    <div style="font-size:64px;margin:18px 0 8px">🎂</div>
+    <div class="card-title">Happy birthday, Jo.</div>
+    <p class="card-lede" style="margin-top:14px">Today the whole calendar is about you. Forecast: loved, endlessly.</p></div>
+    <p class="card-foot" style="text-align:center">swipe →</p>` });
+  if (found.length) cards.push({ tone: 'gold', go: '#/treasure', html: `
+    <div class="card-center"><p class="card-eyebrow">You found something</p>
+    <div class="chest glow" style="margin:22px 0">🎁</div>
+    <div class="card-title">${found.length === 1 ? 'A treasure' : found.length + ' treasures'} from ${esc(other)}</div>
+    <p class="card-lede" style="margin-top:10px">Tap to open the chest.</p></div>` });
+  if (md === TOGETHER_SINCE.slice(5) && todayIso > TOGETHER_SINCE) {
+    const y = now.getFullYear() - Number(TOGETHER_SINCE.slice(0, 4));
+    cards.push({ tone: 'blush', html: `<div class="card-center"><p class="card-eyebrow">Anniversary</p>
+      <div class="card-big" style="color:var(--accent);margin:18px 0 6px">${y}</div>
+      <div class="card-title">${y === 1 ? 'year' : 'years'} today.</div>
+      <p class="card-lede" style="margin-top:12px">Since the very first hello on ${esc(longDate(start))}.</p></div>` });
+  }
+  if (unread?.newNotes) cards.push({ tone: 'yellow', go: '#/notes', html: `<div class="card-center">
+      <p class="card-eyebrow">On the fridge door</p>
+      <div class="card-title" style="font-family:var(--hand);font-size:54px;margin-top:16px">${esc(other)} left you ${unread.newNotes === 1 ? 'a note' : unread.newNotes + ' notes'}</div>
+      <p class="card-lede" style="margin-top:12px">Tap to read.</p></div>` });
+  if (unread?.newMoments) cards.push({ tone: 'sky', go: '#/moments', html: `<div class="card-center">
+      <p class="card-eyebrow">New moments</p><div class="card-big" style="margin:16px 0 4px">${unread.newMoments}</div>
+      <div class="card-title" style="font-size:30px">from ${esc(other)}</div><p class="card-lede" style="margin-top:10px">Tap to see.</p></div>` });
 
-  const otherName = me.name === 'Jo' ? 'Varghese' : 'Jo';
-  const pings = [];
-  if (unread?.newNotes) pings.push(`<a class="ping" href="#/notes"><span class="dot"></span><span><b>${esc(otherName)}</b> left you ${unread.newNotes === 1 ? 'a note' : unread.newNotes + ' notes'} on the board.</span></a>`);
-  if (unread?.newMoments) pings.push(`<a class="ping" href="#/moments"><span class="dot"></span><span>${unread.newMoments} new ${unread.newMoments === 1 ? 'moment' : 'moments'} from <b>${esc(otherName)}</b>.</span></a>`);
+  cards.push({ tone: 'cream', html: `<div class="card-center">
+      <p class="card-eyebrow" style="color:var(--accent)">Day</p>
+      <div class="card-big" style="color:var(--accent);margin:14px 0 8px">${days.toLocaleString()}</div>
+      <p class="card-lede">of Jo &amp; Varghese</p>
+      <p class="card-eyebrow" style="margin-top:18px">Since ${esc(longDate(start))}</p></div>` });
 
-  const isBirthday = todayIso.slice(5) === BIRTHDAY;
-  const anniv = todayIso.slice(5) === TOGETHER_SINCE.slice(5) && todayIso > TOGETHER_SINCE
-    ? now.getFullYear() - Number(TOGETHER_SINCE.slice(0, 4)) : 0;
+  cards.push({ tone: 'sky', html: `
+      <p class="card-eyebrow">Today's forecast</p>
+      <div style="font-size:70px;margin:20px 0 10px">${['☀️', '🌤️', '⛅', '🌈', '🌙', '✨'][Math.floor(dayRand('sky' + todayIso)() * 6)]}</div>
+      <p class="card-lede" style="font-size:clamp(22px,6.4vw,30px)">${esc(fc.line)}</p>
+      <div class="card-foot" style="display:flex;gap:16px;flex-wrap:wrap;opacity:.85">
+        <span>Warmth <b>${fc.temp}°</b></span><span>Mood <b>${esc(fc.mood)}</b></span><span>Hug index <b>${fc.hugs}%</b></span></div>` });
 
-  el.innerHTML = `
-    ${isBirthday ? `<section class="card birthday"><p class="eyebrow">A public holiday in this almanac</p>
-      <h2>Happy birthday, Jo.</h2><p>Today the whole calendar is about you. Forecast: loved, endlessly.</p></section>` : ''}
-    ${anniv ? `<section class="card birthday"><p class="eyebrow">Anniversary</p>
-      <h2>${anniv === 1 ? 'One year' : anniv + ' years'} today.</h2><p>Since the very first hello on ${esc(longDate(start))}.</p></section>` : ''}
-    ${pings.length ? `<div class="card" style="display:grid;gap:12px;margin-bottom:14px">${pings.join('')}</div>` : ''}
+  if (word) cards.push({ tone: 'ink', go: '#/lexicon', html: `
+      <p class="card-eyebrow">Name of the day</p>
+      <div class="card-center"><div class="card-title" style="font-size:clamp(36px,11vw,58px)">${esc(word.name)}</div>
+      <p class="card-lede" style="margin-top:16px;opacity:.85">${esc(word.meaning || '')}</p></div>
+      <p class="card-foot">Tap to open the Jo Dictionary</p>` });
 
-    <section class="card counter">
-      <p class="eyebrow">Day</p>
-      <div class="num">${days.toLocaleString()}</div>
-      <div class="lbl">of Jo &amp; Varghese</div>
-      <div class="sub">Since ${esc(longDate(start))}</div>
-    </section>
+  if (otd.length) otd.forEach(f => {
+    const y = now.getFullYear() - Number(f.date.slice(0, 4));
+    cards.push({ tone: 'gold', html: `<p class="card-eyebrow">On this day · ${y} ${y === 1 ? 'year' : 'years'} ago</p>
+      <div class="card-center"><div class="card-title">${esc(f.title)}</div><p class="card-body" style="margin-top:14px">${esc(f.story || '')}</p></div>` });
+  });
+  else if (upcoming) cards.push({ tone: 'gold', go: '#/firsts', html: `
+      <p class="card-eyebrow">Coming up ${upcoming.inDays === 0 ? 'today' : `in ${upcoming.inDays} ${upcoming.inDays === 1 ? 'day' : 'days'}`}</p>
+      <div class="card-center"><div class="card-big" style="font-size:96px">${upcoming.next.getDate()}</div>
+      <p class="card-eyebrow" style="margin:6px 0 18px">${esc(upcoming.next.toLocaleString('en', { month: 'long' }))}</p>
+      <div class="card-title" style="font-size:30px">${esc(upcoming.f.title)}</div>
+      <p class="card-body" style="margin-top:10px">${esc(upcoming.f.story || '')}</p></div>` });
 
-    <div class="grid-2">
-      <section class="card forecast">
-        <p class="eyebrow">Today's forecast</p>
-        <p class="line">${esc(fc.line)}</p>
-        <div class="meta">
-          <span>Warmth <b>${fc.temp}°</b></span>
-          <span>Mood <b>${esc(fc.mood)}</b></span>
-          <span>Hug index <b>${fc.hugs}%</b></span>
-        </div>
-      </section>
+  cards.push({ tone: 'wine', go: '#/records', html: `<div class="card-center">
+      <p class="card-eyebrow">Our year</p><div style="font-size:64px;margin:18px 0">№</div>
+      <div class="card-title">In numbers</div><p class="card-lede" style="margin-top:12px">Tap for the records.</p></div>` });
 
-      <section class="card word-of-day">
-        <p class="eyebrow">Name of the day</p>
-        ${word ? `
-          <div class="w">${esc(word.name)}</div>
-          ${word.pronounce ? `<div class="p">/${esc(word.pronounce)}/</div>` : ''}
-          <p class="m">${esc(word.meaning || word.origin || '')}</p>
-          <a href="#/lexicon" style="font-size:14px">Open the Jo Dictionary →</a>
-        ` : `<p class="m" style="font-style:italic;color:var(--ink-3)">The dictionary is empty. Add the first name →</p><a class="btn small" href="#/lexicon">Open the Jo Dictionary</a>`}
-      </section>
-    </div>
-
-    <section class="card" style="margin-top:14px">
-      <p class="eyebrow">On this day</p>
-      ${otd.length ? otd.map(f => {
-        const y = now.getFullYear() - Number(f.date.slice(0, 4));
-        return `<div class="otd-item"><div class="otd-years">${y}<small>${y === 1 ? 'year' : 'years'} ago</small></div>
-          <div><h4>${esc(f.title)}</h4><p>${esc(f.story || '')}</p></div></div>`;
-      }).join('') : upcoming ? `
-        <p style="margin:8px 0 0;color:var(--ink-2)">Nothing happened on this date… yet. Coming up${upcoming.inDays === 0 ? ' today' : ` in <b>${upcoming.inDays}</b> ${upcoming.inDays === 1 ? 'day' : 'days'}`}:</p>
-        <div class="otd-item"><div class="otd-years">${upcoming.next.getDate()}<small>${esc(monthYear(upcoming.next).slice(0, 3))}</small></div>
-          <div><h4>${esc(upcoming.f.title)}</h4><p>${esc(upcoming.f.story || '')}</p></div></div>
-      ` : `<p style="margin:8px 0 0;color:var(--ink-3);font-style:italic">Add your firsts and this page will remind you of them every year.</p>`}
-    </section>
-
-    <p class="orn">✦ ✦ ✦</p>
-  `;
+  el.innerHTML = `<div id="d"></div>`;
+  deck(el.querySelector('#d'), cards, {
+    front: c => c.html,
+    tone: c => c.tone,
+    stamps: { left: 'NEXT', right: '♥' },
+    onTap: c => { if (c.go) { location.hash = c.go; return true; } if (c.confetti) { confetti(); return true; } },
+    onShow: c => { if (c.confetti) confetti(); },
+    end: () => `<div class="deck-end"><p class="empty-orn">☾</p><h3>That's today.</h3><p>See you tomorrow, with a new forecast.</p><button class="btn small" data-restart>Again</button></div>`,
+  });
 }

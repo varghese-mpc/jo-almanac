@@ -4,6 +4,10 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY, PEOPLE } from './config.js';
 
 export const isPreview = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 
+// Treasures unlock by the calendar in India.
+export const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+const withState = t => ({ ...t, unlocked: t.unlock_on <= todayIST() });
+
 // ---------------- image helper ----------------
 // Shrinks photos before upload so the free storage lasts for years.
 export async function compressImage(file, max = 1600, quality = 0.82) {
@@ -88,6 +92,43 @@ async function supabaseBackend() {
       return data?.signedUrl || '';
     },
     async removePhoto(path) { if (path) await sb.storage.from('photos').remove([path]); },
+    async otherMember() {
+      const s = await api.session();
+      return members.find(m => m.email !== s?.user?.email) || null;
+    },
+    async treasures() {
+      const [{ data: ts, error }, { data: cs }] = await Promise.all([
+        sb.from('treasures').select('*').order('unlock_on', { ascending: true }),
+        sb.from('treasure_contents').select('*'),
+      ]);
+      if (error) throw error;
+      const byId = Object.fromEntries((cs || []).map(c => [c.id, c]));
+      return (ts || []).map(t => withState({ ...t, content: byId[t.id] || null }));
+    },
+    async plantTreasure({ recipient, kind, unlock_on, title, hint, body, link, file }) {
+      const { data: t, error } = await sb.from('treasures').insert({ recipient, kind, unlock_on, title, hint }).select().single();
+      if (error) throw error;
+      let photo = null;
+      if (file) {
+        const blob = await compressImage(file);
+        photo = `${t.id}/${crypto.randomUUID()}.jpg`;
+        const up = await sb.storage.from('treasures').upload(photo, blob, { contentType: 'image/jpeg' });
+        if (up.error) throw up.error;
+      }
+      const { error: e2 } = await sb.from('treasure_contents').insert({ id: t.id, body, link, photo });
+      if (e2) throw e2;
+    },
+    async openTreasure(id) { await sb.rpc('open_treasure', { tid: id }); },
+    async hiddenCount() { const { data } = await sb.rpc('hidden_treasure_count'); return data || 0; },
+    async removeTreasure(t) {
+      if (t.content?.photo) await sb.storage.from('treasures').remove([t.content.photo]);
+      await sb.from('treasures').delete().eq('id', t.id);
+    },
+    async treasurePhotoUrl(path) {
+      if (!path) return '';
+      const { data } = await sb.storage.from('treasures').createSignedUrl(path, 3600);
+      return data?.signedUrl || '';
+    },
     subscribe(table, cb) {
       const ch = sb.channel(`rt-${table}-${crypto.randomUUID()}`)
         .on('postgres_changes', { event: '*', schema: 'public', table }, cb)
@@ -148,6 +189,29 @@ function previewBackend() {
     },
     async photoUrl(path) { return path || ''; },
     async removePhoto() {},
+    async otherMember() { const o = meEmail() === 'a@preview' ? 'b@preview' : 'a@preview'; return { email: o, name: api.nameOf(o) }; },
+    // Mimics the database rules so the preview behaves like the real thing.
+    async treasures() {
+      const me = meEmail();
+      return read('treasures').map(withState)
+        .filter(t => t.author === me || (t.recipient === me && (t.kind === 'dated' || t.unlocked)))
+        .map(t => (t.author === me || t.unlocked ? t : { ...t, content: null }))
+        .sort((a, b) => (a.unlock_on < b.unlock_on ? -1 : 1));
+    },
+    async plantTreasure({ recipient, kind, unlock_on, title, hint, body, link, file }) {
+      const photo = file ? await api.uploadPhoto(file) : null;
+      write('treasures', [...read('treasures'), { id: crypto.randomUUID(), author: meEmail(), recipient, kind, unlock_on, title, hint,
+        opened_at: null, created_at: new Date().toISOString(), content: { body, link, photo } }]);
+    },
+    async openTreasure(id) {
+      write('treasures', read('treasures').map(t => (t.id === id && !t.opened_at ? { ...t, opened_at: new Date().toISOString() } : t)));
+    },
+    async hiddenCount() {
+      const me = meEmail();
+      return read('treasures').filter(t => t.recipient === me && t.kind === 'hidden' && t.unlock_on > todayIST()).length;
+    },
+    async removeTreasure(t) { write('treasures', read('treasures').filter(x => x.id !== t.id)); },
+    async treasurePhotoUrl(path) { return path || ''; },
     subscribe(table, cb) {
       (listeners[table] ||= []).push(cb);
       const onStorage = e => { if (e.key === KEY + table) cb(); };

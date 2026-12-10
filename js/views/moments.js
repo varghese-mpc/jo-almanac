@@ -1,11 +1,25 @@
-import { esc, $, $$, sheet, toast, timeAgo, fullDate, isoDay, lightbox, wirePhotoPreview, empty } from '../ui.js';
+import { esc, $, $$, toast, timeAgo, isoDay, lightbox } from '../ui.js';
+import { deck, burst } from '../deck.js';
+import { openCamera, reactionBar } from '../camera.js';
 
-const composeForm = capture => `
-  <label class="file-btn">📷 ${capture ? 'Take a photo' : 'Pick a photo'} (optional)
-    <input type="file" name="photo" accept="image/*" ${capture ? 'capture="environment"' : ''}>
-  </label>
-  <div class="photo-preview"></div>
-  <label class="f">A note<textarea name="note" placeholder="What's happening right now?"></textarea></label>`;
+const TEXT_TONES = ['wine', 'sky', 'gold', 'sage', 'blush', 'ink'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+let mode = 'deck';
+let dayFilter = null;
+let month = null; // 'YYYY-MM' shown in the calendar
+
+// Days in a row (ending today or yesterday) on which you both shared something.
+function streak(list, people) {
+  const byDay = {};
+  list.forEach(m => { (byDay[isoDay(new Date(m.created_at))] ||= new Set()).add(m.author); });
+  const both = d => byDay[d] && people.every(p => byDay[d].has(p));
+  const d = new Date();
+  if (!both(isoDay(d))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (both(isoDay(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
 
 export async function render(el, ctx) {
   const { db, me, seenKey, refreshBadges } = ctx;
@@ -13,73 +27,113 @@ export async function render(el, ctx) {
   const list = await db.list('moments');
   const urls = {};
   await Promise.all(list.filter(m => m.photo).map(async m => (urls[m.id] = await db.photoUrl(m.photo))));
-
-  let lastDay = null;
-  const feed = list.map(m => {
-    const d = new Date(m.created_at);
-    const day = isoDay(d);
-    const divider = day !== lastDay ? `<div class="day-divider">${day === isoDay(new Date()) ? 'Today' : esc(fullDate(d))}</div>` : '';
-    lastDay = day;
-    const mine = m.author === me.email;
-    const name = db.nameOf(m.author);
-    const isNew = !mine && m.created_at > lastSeen;
-    return `${divider}
-      <article class="moment ${m.photo ? '' : 'moment-noimg'} ${isNew ? 'new' : ''}">
-        ${m.photo ? `<img src="${esc(urls[m.id])}" alt="" data-photo="${esc(m.id)}" loading="lazy">` : ''}
-        <div class="moment-body">
-          <div class="moment-who">
-            <span class="avatar ${name === 'Varghese' ? 'b' : ''}">${esc(name[0])}</span>
-            <span><b>${esc(name)}</b> · ${esc(timeAgo(m.created_at))}${isNew ? ' · <span style="color:var(--accent);font-weight:600">new</span>' : ''}</span>
-            ${mine ? `<button class="icon-btn" style="margin-left:auto" data-del="${esc(m.id)}" aria-label="Delete">🗑</button>` : ''}
-          </div>
-          ${m.note ? `<p class="moment-note">${esc(m.note)}</p>` : ''}
-        </div>
-      </article>`;
-  }).join('');
+  const people = [...new Set(list.map(m => m.author))];
+  const st = people.length >= 2 ? streak(list, people) : 0;
+  const shown = dayFilter ? list.filter(m => isoDay(new Date(m.created_at)) === dayFilter) : list;
 
   el.innerHTML = `
     <div class="sec-head">
-      <div><p class="eyebrow">Part III</p><h2>Moments</h2><p>Little snaps from wherever you are.</p></div>
+      <div><p class="eyebrow">${st ? `🔥 ${st} ${st === 1 ? 'day' : 'days'} in a row` : 'Little snaps'}</p><h2>Moments</h2></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn small ghost" id="mode">${mode === 'deck' ? '🗓' : 'Cards'}</button>
+        <button class="snap-btn" id="snap" aria-label="Open camera"><span></span></button>
+      </div>
     </div>
-    <div class="compose">
-      <button class="btn accent" id="snap">📷 Snap</button>
-      <button class="btn ghost" id="write">✎ Note / gallery</button>
-    </div>
-    ${list.length ? feed : empty('Nothing shared yet', 'Send the first moment of the day.')}
-  `;
+    ${dayFilter && mode === 'deck' ? `<div class="pills"><button class="pill on" id="clear">${esc(new Date(dayFilter + 'T00:00').toDateString())} ✕</button></div>` : ''}
+    <div id="d"></div>`;
 
-  const compose = async capture => {
-    const fd = await sheet('Share a moment', composeForm(capture), { submit: 'Share', onOpen: f => wirePhotoPreview(f) });
-    if (!fd) return;
-    const file = fd.get('photo');
-    const note = (fd.get('note') || '').trim();
-    if (!note && !(file && file.size)) return toast('Add a photo or a note');
+  if (mode === 'calendar') {
+    const latest = list[0] ? isoDay(new Date(list[0].created_at)).slice(0, 7) : isoDay(new Date()).slice(0, 7);
+    month ||= latest;
+    const [y, mo] = month.split('-').map(Number);
+    const first = new Date(y, mo - 1, 1);
+    const daysIn = new Date(y, mo, 0).getDate();
+    const byDay = {};
+    list.forEach(m => { const k = isoDay(new Date(m.created_at)); (byDay[k] ||= []).push(m); });
+    const cells = [];
+    for (let k = 0; k < first.getDay(); k++) cells.push('<div></div>');
+    for (let dd = 1; dd <= daysIn; dd++) {
+      const key = `${month}-${String(dd).padStart(2, '0')}`;
+      const ms = byDay[key] || [];
+      const pic = ms.find(m => m.photo);
+      cells.push(`<button class="cal-day ${ms.length ? 'has' : ''}" ${ms.length ? `data-day="${key}"` : 'disabled'} style="${pic ? `background-image:url('${esc(urls[pic.id])}')` : ''}">
+        <span>${dd}</span>${ms.length > 1 ? `<i>${ms.length}</i>` : ''}</button>`);
+    }
+    const shift = n => { const d = new Date(y, mo - 1 + n, 1); month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; render(el, ctx); };
+    $('#d', el).innerHTML = `
+      <div class="cal-head"><button class="icon-btn" id="prev">‹</button><h3>${MONTHS[mo - 1]} ${y}</h3><button class="icon-btn" id="next">›</button></div>
+      <div class="cal-grid">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(w => `<b>${w}</b>`).join('')}${cells.join('')}</div>`;
+    $('#prev', el).onclick = () => shift(-1);
+    $('#next', el).onclick = () => shift(1);
+    $$('[data-day]', el).forEach(b => (b.onclick = () => { dayFilter = b.dataset.day; mode = 'deck'; render(el, ctx); }));
+  } else {
+    deck($('#d', el), shown, {
+      tone: m => (m.photo ? 'photo' : TEXT_TONES[list.indexOf(m) % TEXT_TONES.length]),
+      stamps: { left: 'NEXT', right: '♥' },
+      front: m => {
+        const name = db.nameOf(m.author);
+        const mine = m.author === me.email;
+        const isNew = !mine && m.created_at > lastSeen;
+        const theirs = Object.entries(m.reactions || {}).filter(([k]) => k !== me.email).map(([, v]) => v).join(' ');
+        const head = `<div class="m-head"><span class="avatar ${name === 'Varghese' ? 'b' : ''}">${esc(name[0])}</span>
+          <span><b>${esc(mine ? 'You' : name)}</b> · ${esc(timeAgo(m.created_at))}</span>${isNew ? '<span class="m-new">new</span>' : ''}
+          ${mine ? `<button class="m-del" data-del="${esc(m.id)}" aria-label="Delete">🗑</button>` : ''}</div>`;
+        const reacts = mine ? (theirs ? `<div class="m-got">${esc(db.nameOf(Object.keys(m.reactions).find(k => k !== me.email)))} reacted ${esc(theirs)}</div>` : '')
+          : reactionBar(m, me.email);
+        if (m.photo) return `<div class="ph-wrap"><img class="on" src="${esc(urls[m.id])}" alt="" draggable="false"></div>
+          <div class="ph-shade"></div>${head}
+          ${m.note ? `<div class="m-caption">${esc(m.note)}</div>` : ''}
+          <div class="m-foot">${reacts}</div>`;
+        return `${head}<div class="card-center"><p class="card-lede" style="font-size:clamp(26px,7.5vw,38px)">${esc(m.note)}</p></div><div class="m-foot">${reacts}</div>`;
+      },
+      onTap: (m, e) => { if (m.photo) { lightbox([urls[m.id]]); return true; } },
+      end: () => `<div class="deck-end"><p class="empty-orn">◉</p><h3>${shown.length ? "You're all caught up" : 'Nothing shared yet'}</h3>
+        <p>${shown.length ? 'Send one back?' : 'Open the camera and send the first moment.'}</p>
+        <button class="btn small accent" data-snap>📸 Open camera</button>${shown.length ? ' <button class="btn small ghost" data-restart>See again</button>' : ''}</div>`,
+    });
+  }
+
+  const snap = async () => {
+    const res = await openCamera();
+    if (!res) return;
     try {
       toast('Sending…');
-      const photo = file && file.size ? await db.uploadPhoto(file) : null;
-      await db.insert('moments', { note, photo });
-      toast('Shared ♥');
+      const photo = res.blob ? await db.uploadPhoto(res.blob) : null;
+      await db.insert('moments', { note: res.note || null, photo, reactions: {} });
+      toast('Sent ♥');
+      dayFilter = null;
       render(el, ctx);
     } catch (e) { toast(e.message); }
   };
-  $('#snap', el).onclick = () => compose(true);
-  $('#write', el).onclick = () => compose(false);
 
-  $$('[data-photo]', el).forEach(img => (img.onclick = () => lightbox([img.src])));
-  $$('[data-del]', el).forEach(b => (b.onclick = async () => {
-    if (!confirm('Delete this moment?')) return;
-    const m = list.find(x => x.id === b.dataset.del);
-    await db.removePhoto(m.photo);
-    await db.remove('moments', m.id);
-    render(el, ctx);
-  }));
+  el.onclick = async e => {
+    if (e.target.closest('#snap, [data-snap]')) return snap();
+    if (e.target.closest('#mode')) { mode = mode === 'deck' ? 'calendar' : 'deck'; return render(el, ctx); }
+    if (e.target.closest('#clear')) { dayFilter = null; return render(el, ctx); }
+    const r = e.target.closest('[data-react]');
+    if (r) {
+      const m = list.find(x => x.id === r.dataset.react);
+      const reactions = { ...(m.reactions || {}) };
+      reactions[me.email] = reactions[me.email] === r.dataset.emoji ? undefined : r.dataset.emoji;
+      if (!reactions[me.email]) delete reactions[me.email];
+      m.reactions = reactions;
+      r.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === r && !!reactions[me.email]));
+      if (reactions[me.email]) burst(r.closest('.deck-wrap') || el);
+      await db.update('moments', m.id, { reactions });
+      return;
+    }
+    const del = e.target.closest('[data-del]');
+    if (del && confirm('Delete this moment?')) {
+      const m = list.find(x => x.id === del.dataset.del);
+      await db.removePhoto(m.photo);
+      await db.remove('moments', m.id);
+      render(el, ctx);
+    }
+  };
 
-  // Seen everything up to now.
   localStorage.setItem(seenKey('moments'), new Date().toISOString());
   refreshBadges();
 
-  // Live updates while this page is open.
   let t;
-  const stop = db.subscribe('moments', () => { clearTimeout(t); t = setTimeout(() => el.isConnected && render(el, ctx), 400); });
-  return stop;
+  return db.subscribe('moments', () => { clearTimeout(t); t = setTimeout(() => el.isConnected && !document.querySelector('.cam') && render(el, ctx), 600); });
 }
