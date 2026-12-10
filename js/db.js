@@ -32,7 +32,12 @@ async function supabaseBackend() {
       const { data } = await sb.auth.getSession();
       return data.session;
     },
-    async signIn(email) {
+    async signIn(email, password) {
+      if (password) {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Wrong email or password' : error.message);
+        return 'in';
+      }
       const { error } = await sb.auth.signInWithOtp({
         email,
         // Always land on the real site, even if the link was requested from a local preview.

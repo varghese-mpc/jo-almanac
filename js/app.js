@@ -78,18 +78,20 @@ function showLogin(msg = '') {
     <div class="login card">
       <p class="eyebrow">${invited ? 'A private invitation' : 'Members only'}</p>
       <h2 style="margin:8px 0 6px">${invited ? 'Welcome, Jo ♥' : 'Two readers, one almanac.'}</h2>
-      <p>${invited ? "Enter your email and we'll send a magic link." : "Enter your email and we'll send you a magic link."}</p>
+      <p>Enter your email and password. No password? Leave it empty and we'll email you a magic link.</p>
       <form id="login-form">
         <input type="email" name="email" required placeholder="you@example.com" autocomplete="email">
-        <button class="btn" style="width:100%;margin-top:12px">Send my link</button>
+        <input type="password" name="password" placeholder="Password (optional)" autocomplete="current-password" style="margin-top:10px">
+        <button class="btn" style="width:100%;margin-top:12px">Open the almanac</button>
       </form>
       ${msg ? `<p style="margin-top:14px">${esc(msg)}</p>` : ''}
     </div>`;
   $('#login-form').onsubmit = async e => {
     e.preventDefault();
     const email = new FormData(e.target).get('email').trim();
+    const password = new FormData(e.target).get('password') || '';
     try {
-      await db.signIn(email);
+      if (await db.signIn(email, password) === 'in') return location.reload();
       showLogin('Check your inbox — the link opens the almanac.');
     } catch (err) { toast(err.message); }
   };
