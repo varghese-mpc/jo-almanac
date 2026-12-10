@@ -202,7 +202,7 @@ main { max-width: 720px; margin: 0 auto; padding: 18px 18px 0; }
 
 /* ---------- Forms & sheets ---------- */
 label.f { display: block; margin-top: 12px; font: 600 12px/1.2 var(--serif); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
-input[type=text], input[type=date], input[type=email], input[type=search], textarea, select {
+input[type=text], input[type=date], input[type=email], input[type=password], input[type=search], textarea, select {
   width: 100%; margin-top: 6px; padding: 11px 12px; border: 1px solid var(--rule); border-radius: 10px; background: #fff3b0; color: var(--ink); font: 17px/1.35 var(--serif);
 }
 textarea { min-height: 90px; resize: vertical; }
@@ -526,7 +526,7 @@ a { color: var(--accent); }
 @keyframes tabhop { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-6px) scale(1.2); } 100% { transform: none; } }
 
 /* forms, sheets, overlays */
-input[type=text], input[type=date], input[type=email], input[type=search], textarea, select { background: #1a130a; color: var(--ink); border-color: var(--rule); color-scheme: dark; }
+input[type=text], input[type=date], input[type=email], input[type=password], input[type=search], textarea, select { background: #1a130a; color: var(--ink); border-color: var(--rule); color-scheme: dark; }
 input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: .7; }
 input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); box-shadow: 0 0 12px rgba(255,201,40,.4); }
 .kind-pick label { background: #1a130a; }
