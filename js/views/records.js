@@ -85,7 +85,7 @@ export async function render(el, ctx) {
         <div class="stat"><div class="v">${esc(nm((S.late[jo] || 0) >= (S.late[vg] || 0) ? jo : vg))}</div><div class="k">the night owl — ${fmt(Math.max(S.late[jo] || 0, S.late[vg] || 0))} messages after midnight</div></div>
         <div class="stat"><div class="v">${fmt(S.avgReply[jo])}<small style="font-size:14px"> / </small>${fmt(S.avgReply[vg])}</div><div class="k">avg minutes to reply (${esc(nm(jo))} / ${esc(nm(vg))})</div></div>
         <div class="stat"><div class="v">${fmt((S.morning[jo] || 0) + (S.morning[vg] || 0))}</div><div class="k">good mornings · ${fmt((S.night[jo] || 0) + (S.night[vg] || 0))} good nights</div></div>
-        ${S.firstLove ? `<div class="stat wide"><div class="k" style="margin:0">First “I love you” in writing</div><div class="v" style="font-size:22px;margin-top:6px">${esc(ld(S.firstLove.date))}, by ${esc(nm(S.firstLove.by))}</div></div>` : ''}
+        ${S.firstLove ? `<div class="stat wide"><div class="k" style="margin:0">First “I love you” in writing</div><div class="v" style="font-size:22px;margin-top:6px">${esc(ld(S.firstLove.date))}</div></div>` : ''}
 
         <div class="stat wide">
           <div class="k" style="margin:0">Most-used emoji</div>

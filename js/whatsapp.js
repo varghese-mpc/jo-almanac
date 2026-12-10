@@ -61,6 +61,7 @@ export function parseChat(text, { nicknames = [] } = {}) {
   for (const m of msgs) {
     if (m.system) { if (/call/i.test(m.text)) S.calls++; continue; }
     const t = m.text;
+    if (/^Waiting for this message/i.test(t)) continue; // WhatsApp decryption glitch, not a real message
     S.total++;
     inc(S.by, m.who);
     if (/<Media omitted>|image omitted|video omitted|sticker omitted|GIF omitted|audio omitted/i.test(t)) { inc(S.media, m.who); }
