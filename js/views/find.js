@@ -20,7 +20,7 @@ export async function render(el, { db, me, isJo }) {
   await load();
 
   el.innerHTML = `
-    <div class="sec-head"><div><p class="eyebrow">Singles near you</p><h2>Find new guys</h2></div></div>
+    <div class="sec-head"><div><h2>Find new guys</h2></div></div>
     <p class="find-sub">Unsatisfied with the current one? Browse other options near you.</p>
     <p class="find-stats" id="f-stats"></p>
     <div id="f-deck"></div>

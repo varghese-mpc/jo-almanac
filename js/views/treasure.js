@@ -47,7 +47,7 @@ export async function render(el, ctx) {
 
   el.innerHTML = `
     <div class="sec-head">
-      <div><p class="eyebrow">The treasure chest</p><h2>For you</h2></div>
+      <div><h2>For you</h2></div>
       <button class="btn small" id="plant">🎁 Hide one</button>
     </div>
     ${gift?.pending ? '' : `<a class="gift-welcome-card" href="#/book"><span class="ic">📖</span><span><b>The Jo Dictionary — your birthday book</b>Tap to read it again</span></a>`}

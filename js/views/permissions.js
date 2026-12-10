@@ -37,9 +37,8 @@ export async function render(el, ctx) {
 
   el.innerHTML = `
     <div class="pm-head">
-      <p class="eyebrow">Official Stationery</p>
       <h2>Permission Booklet</h2>
-      <p class="pm-sub">Official Department of Jo &amp; Varghese · Requests must be submitted in good faith (and with puppy eyes)</p>
+      <p class="pm-sub">Submit requests in good faith (and with puppy eyes)</p>
       <button class="btn" id="add">+ Request permission</button>
     </div>
     ${section('Pending', pending, 'No requests awaiting a ruling.')}

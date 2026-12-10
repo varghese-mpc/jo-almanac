@@ -88,7 +88,7 @@ export async function render(el, ctx) {
   const importBtn = `<label class="btn small ${S ? 'ghost' : ''}" style="cursor:pointer">${S ? 'Re-import' : 'Import chat'}<input type="file" id="chat" accept=".txt,.zip" hidden></label>`;
 
   el.innerHTML = `
-    <div class="sec-head"><div><p class="eyebrow">Records &amp; statistics</p><h2>Our year</h2></div>${importBtn}</div>
+    <div class="sec-head"><div><h2>Our year</h2></div>${importBtn}</div>
     <div id="d">${S ? '' : empty('No records yet', 'On WhatsApp: open the chat → ⋮ → More → Export chat → Without media. Then import the file here.') +
       '<p class="privacy-note" style="text-align:center">The chat is read on this device only. Just the totals are saved.</p>'}</div>`;
 

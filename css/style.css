@@ -766,3 +766,25 @@ body:not([data-route="today"]) main { padding-top: 6px; }
   .skel, .swipe-card::before, .ping .dot::after { animation: none !important; }
   .swipe-card[style*="--d:0"]::before { opacity: .6; }
 }
+
+/* ---- v13 tidy: aligned tab bar + compact page heads ---- */
+.tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); justify-content: normal; }
+.tabs a { max-width: none; width: 100%; gap: 0; justify-content: center; }
+.tabs .ico { width: 24px; height: 24px; }
+.tabs .ico svg, .tabs a .ico svg { width: 24px; height: 24px; }
+.tabs a:first-child { flex-direction: row; gap: 5px; font-size: 12px; }
+.tabs a:first-child .ico { flex: none; }
+.tabs a.io .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tabs a:first-child .lbl { position: static; }
+.tabs a .badge { top: calc(50% - 20px); left: calc(50% + 6px); }
+@media (max-width: 400px) { .tabs a:first-child { gap: 3px; font-size: 11px; } .tabs .ico svg { width: 24px; height: 24px; } }
+.sec-head { align-items: center; margin: 2px 0 12px; }
+.sec-head h2 { font-size: 24px; white-space: nowrap; line-height: 1.15; }
+.sec-head .streak { font: 600 13px var(--serif); color: var(--accent); margin-left: 6px; white-space: nowrap; }
+.sec-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+.sec-actions .btn.small { padding: 7px 11px; }
+main { padding-top: 12px; }
+.find-sub { margin: -6px 0 6px; font-size: 14px; }
+.pm-head { padding: 10px 12px 12px; margin-bottom: 14px; }
+.pm-head h2 { font-size: 22px; margin: 0 0 2px; }
+.pm-sub { margin: 0 0 8px; font-size: 12.5px; }

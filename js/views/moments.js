@@ -33,8 +33,8 @@ export async function render(el, ctx) {
 
   el.innerHTML = `
     <div class="sec-head">
-      <div><p class="eyebrow">${st ? `🔥 ${st} ${st === 1 ? 'day' : 'days'} in a row` : 'Little snaps'}</p><h2>Moments</h2></div>
-      <div style="display:flex;gap:8px;align-items:center">
+      <div><h2>Moments${st ? ` <small class="streak" title="${st} ${st === 1 ? 'day' : 'days'} in a row">🔥 ${st}</small>` : ''}</h2></div>
+      <div class="sec-actions">
         <button class="btn small ghost" id="mode">${mode === 'deck' ? '🗓' : 'Cards'}</button>
         <button class="snap-btn" id="snap" aria-label="Open camera"><span></span></button>
       </div>
