@@ -213,3 +213,14 @@ grant execute on function claim_invite(text), open_treasure(uuid), hidden_treasu
 -- ---------- Varghese (Jo is added via invite; create her invite separately) ----------
 insert into members (email, name) values ('vgmonly1@gmail.com', 'Varghese')
 on conflict (email) do update set name = excluded.name;
+
+-- ---------- The book (private page images) ----------
+insert into storage.buckets (id, name, public) values ('book', 'book', false) on conflict (id) do nothing;
+drop policy if exists "book read" on storage.objects;
+create policy "book read" on storage.objects for select using (bucket_id = 'book' and is_member());
+drop policy if exists "book insert" on storage.objects;
+create policy "book insert" on storage.objects for insert with check (bucket_id = 'book' and is_member());
+drop policy if exists "book update" on storage.objects;
+create policy "book update" on storage.objects for update using (bucket_id = 'book' and is_member()) with check (bucket_id = 'book' and is_member());
+drop policy if exists "book delete" on storage.objects;
+create policy "book delete" on storage.objects for delete using (bucket_id = 'book' and is_member());

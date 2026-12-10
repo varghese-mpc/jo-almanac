@@ -26,7 +26,7 @@ export async function render(el, ctx) {
   el.innerHTML = `
     <div class="sec-head">
       <div><p class="eyebrow">A 11:11 Publication</p><h2>The Jo Dictionary</h2></div>
-      <div style="display:flex;gap:8px"><button class="btn small ghost" id="all">All ${names.length}</button><button class="btn small" id="add">+</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><a class="btn small ghost" href="#/book" style="text-decoration:none">📖 Read the book</a><button class="btn small ghost" id="all">All ${names.length}</button><button class="btn small" id="add">+</button></div>
     </div>
     <div id="d"></div>`;
 

@@ -98,6 +98,19 @@ async function supabaseBackend() {
       return data?.signedUrl || '';
     },
     async removePhoto(path) { if (path) await sb.storage.from('photos').remove([path]); },
+    async uploadBookPage(file, name) {
+      const { error } = await sb.storage.from('book').upload(name, file, { contentType: 'image/jpeg', upsert: true });
+      if (error) throw error;
+      return name;
+    },
+    async bookUrl(path) {
+      if (!path) return '';
+      const k = 'book:' + path;
+      if (urlCache.has(k)) return urlCache.get(k);
+      const { data } = await sb.storage.from('book').createSignedUrl(path, 60 * 60 * 24);
+      urlCache.set(k, data?.signedUrl || '');
+      return data?.signedUrl || '';
+    },
     async otherMember() {
       const s = await api.session();
       return members.find(m => m.email !== s?.user?.email) || null;
@@ -196,6 +209,10 @@ function previewBackend() {
     },
     async photoUrl(path) { return path || ''; },
     async removePhoto() {},
+    async uploadBookPage(file) {
+      return new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(file); });
+    },
+    async bookUrl(path) { return path || ''; },
     async otherMember() { const o = meEmail() === 'a@preview' ? 'b@preview' : 'a@preview'; return { email: o, name: api.nameOf(o) }; },
     // Mimics the database rules so the preview behaves like the real thing.
     async treasures() {

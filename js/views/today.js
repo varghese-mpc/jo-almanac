@@ -94,6 +94,10 @@ export async function render(el, { db, me, refreshBadges }) {
       <p class="card-eyebrow">Our year</p><div style="font-size:64px;margin:18px 0">№</div>
       <div class="card-title">In numbers</div><p class="card-lede" style="margin-top:12px">Tap for the records.</p></div>` });
 
+  cards.push({ tone: 'ink', go: '#/book', html: `<div class="card-center">
+      <p class="card-eyebrow">A 11:11 Publication</p><div style="font-size:64px;margin:18px 0">📖</div>
+      <div class="card-title">Read the book</div><p class="card-lede" style="margin-top:12px">The Jo Dictionary, A 11:11 Publication</p></div>` });
+
   el.innerHTML = `<div id="d"></div>`;
   deck(el.querySelector('#d'), cards, {
     front: c => c.html,

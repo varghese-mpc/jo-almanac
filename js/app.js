@@ -8,8 +8,9 @@ import * as notes from './views/notes.js';
 import * as records from './views/records.js';
 import * as importer from './views/import.js';
 import * as treasure from './views/treasure.js';
+import * as book from './views/book.js';
 
-const views = { today, lexicon, firsts, moments, notes, records, treasure, import: importer };
+const views = { today, lexicon, firsts, moments, notes, records, treasure, book, import: importer };
 const view = $('#view');
 let me = null;
 
@@ -41,7 +42,7 @@ let cleanup = null;
 async function route() {
   const name = (location.hash.replace(/^#\/?/, '').split('/')[0]) || 'today';
   const v = views[name] || today;
-  $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (name === 'records' && a.dataset.tab === 'today')));
+  $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (name === 'records' && a.dataset.tab === 'today') || (name === 'book' && a.dataset.tab === 'lexicon')));
   if (typeof cleanup === 'function') cleanup();
   view.innerHTML = '<p class="loading">Turning the pages…</p>';
   window.scrollTo(0, 0);

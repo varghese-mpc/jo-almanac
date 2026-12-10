@@ -19,7 +19,27 @@ export async function render(el, { db }) {
       <label class="f">JSON<textarea id="json" style="min-height:240px;font:13px/1.4 ui-monospace,monospace"></textarea></label>
       <div class="sheet-actions"><button class="btn" id="go">Import</button></div>
       <p class="privacy-note">Names need: name, first_used, origin, meaning… Firsts need: date, title, story. Duplicates (same name / same title+date) are skipped.</p>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>The book (page images)</h3>
+      <label class="f">Page images (JPEG, in order)<input type="file" id="bookfiles" multiple accept="image/*"></label>
+      <div class="sheet-actions"><button class="btn" id="bookgo">Upload the book</button></div>
+      <p class="privacy-note">Pages are sorted by file name and stored privately.</p>
     </div>`;
+
+  $('#bookgo', el).onclick = async () => {
+    const files = [...$('#bookfiles', el).files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (!files.length) return toast('Pick the page images first');
+    try {
+      const pages = [];
+      for (let i = 0; i < files.length; i++) {
+        toast(`Uploading ${i + 1}/${files.length}…`);
+        pages.push(await db.uploadBookPage(files[i], files[i].name));
+      }
+      await db.upsert('records', { id: 'book', data: { title: 'The Jo Dictionary', subtitle: 'A 11:11 Publication', pages } });
+      toast(`Book placed on the shelf (${pages.length} pages)`);
+    } catch (e) { toast(e.message); }
+  };
 
   $('#go', el).onclick = async () => {
     let rows;
