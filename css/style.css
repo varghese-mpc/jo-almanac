@@ -827,3 +827,7 @@ main { padding-top: 12px; }
 .confetti { z-index: 1100; }
 .replay-tour { text-align: center; margin: 22px 0 6px; font-size: 13px; }
 .replay-tour a { color: var(--ink-3); text-decoration: underline; cursor: pointer; }
+
+/* ---- v17: identical icon sizing ---- */
+.tabs .ico, .tabs a:first-child .ico { width: 24px; height: 24px; flex: none; }
+.tabs .ico svg, .tabs a .ico svg { width: 24px !important; height: 24px !important; stroke-width: 1.6; }
