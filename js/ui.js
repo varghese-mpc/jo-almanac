@@ -35,8 +35,12 @@ export function isoDay(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// Raw technical errors (network, database) become something kind.
+const TECHY = /failed to fetch|network|jwt|violates|row-level|typeerror|pgrst|load failed|sql|unexpected token/i;
 export function toast(msg) {
   const t = $('#toast');
+  msg = String(msg ?? '');
+  if (!msg || TECHY.test(msg)) msg = 'That did not go through. Check your connection and try again ♥';
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(t._h);
@@ -61,6 +65,7 @@ export function sheet(title, innerHtml, { submit = 'Save', onOpen } = {}) {
     const form = $('.sheet', root);
     requestAnimationFrame(() => root.classList.add('open'));
     const close = val => {
+      document.removeEventListener('keydown', onEsc);
       root.classList.remove('open');
       setTimeout(() => (root.innerHTML = ''), 250);
       resolve(val);
@@ -74,6 +79,11 @@ export function sheet(title, innerHtml, { submit = 'Save', onOpen } = {}) {
       btn.textContent = 'Saving…';
       close(new FormData(form));
     };
+    form.addEventListener('focusin', e => {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 320);
+    });
+    const onEsc = e => { if (e.key === 'Escape') { document.removeEventListener('keydown', onEsc); close(null); } };
+    document.addEventListener('keydown', onEsc);
     onOpen?.(form);
     setTimeout(() => $('input, textarea', form)?.focus(), 260);
   });

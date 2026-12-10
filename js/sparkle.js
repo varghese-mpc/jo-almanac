@@ -1,4 +1,4 @@
-// Ambient gold glitter + tap sparkles. Cheap: ~30fps, paused when hidden.
+// Ambient gold glitter + tap sparkles. Cheap: ~30fps (less on low-end phones), paused when hidden or in the book.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (!reduce) {
   const cv = document.createElement('canvas');
@@ -6,6 +6,10 @@ if (!reduce) {
   document.body.prepend(cv);
   const ctx = cv.getContext('2d');
   let W = 0, H = 0, dpr = 1, ps = [];
+  const lowEnd = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+  // one pre-painted soft halo, stamped per particle (far cheaper than a gradient per particle per frame)
+  const halo = document.createElement('canvas'); halo.width = halo.height = 64;
+  { const g = halo.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,240,.55)'); gr.addColorStop(1, 'rgba(255,230,120,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
   const COLS = ['255,255,255', '255,240,170', '255,214,70', '255,201,40', '255,236,150'];
   const HCOLS = ['255,150,175', '255,196,120', '255,170,150'];
   const make = () => ({
@@ -21,11 +25,11 @@ if (!reduce) {
     return p;
   };
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, lowEnd ? 1.5 : 2);
     W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.max(55, Math.min(120, Math.round(W * H / 4500)));
+    const n = lowEnd ? Math.max(30, Math.min(48, Math.round(W * H / 9000))) : Math.max(45, Math.min(80, Math.round(W * H / 6000)));
     ps = Array.from({ length: n }, makeP);
   }
   function star(x, y, r) {
@@ -47,7 +51,8 @@ if (!reduce) {
   let last = 0, raf = 0;
   function frame(t) {
     raf = requestAnimationFrame(frame);
-    if (t - last < 33) return;
+    if (t - last < (lowEnd ? 45 : 33)) return;
+    if (document.body.classList.contains('book-full')) return;
     last = t;
     ctx.clearRect(0, 0, W, H);
     for (const p of ps) {
@@ -56,10 +61,7 @@ if (!reduce) {
       if (p.x < -10) p.x = W + 10; else if (p.x > W + 10) p.x = -10;
       const a = 0.5 + 0.5 * Math.sin(t / 1000 * p.sp + p.ph);
       // soft warm halo first, then a bright core: reads as real glitter on black
-      const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4.5);
-      halo.addColorStop(0, `rgba(255,255,240,${(a * 0.55).toFixed(2)})`);
-      halo.addColorStop(1, 'rgba(255,230,120,0)');
-      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 4.5, 0, 6.28); ctx.fill();
+      ctx.globalAlpha = a; ctx.drawImage(halo, p.x - p.r * 4.5, p.y - p.r * 4.5, p.r * 9, p.r * 9); ctx.globalAlpha = 1;
       ctx.fillStyle = `rgba(${p.c},${Math.min(1, 0.35 + a).toFixed(2)})`;
       if (p.heart) heart(p.x + Math.sin(t / 900 + p.ph) * 4, p.y, p.r * (0.75 + a * 0.35));
       else if (p.star) star(p.x, p.y, p.r * (0.5 + a * 0.6));

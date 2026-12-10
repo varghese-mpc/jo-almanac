@@ -72,9 +72,10 @@ async function route() {
   const v = (gated || name === 'gift') ? giftView : (views[name] || today);
   $('#tabs').hidden = gated || demo || name === 'book';
   if (name !== 'book' && name !== 'gift') sessionStorage.setItem('almanac-prev', location.hash || '#/today');
+  document.body.dataset.route = name;
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (name === 'records' && a.dataset.tab === 'today') || (name === 'book' && a.dataset.tab === 'lexicon')));
   if (typeof cleanup === 'function') cleanup();
-  view.innerHTML = '<p class="loading">Turning the pages…</p>';
+  view.innerHTML = '<div class="skel" aria-busy="true"><div class="skel-line"></div><div class="skel-line big"></div><div class="skel-card"></div><p class="loading">Turning the pages…</p></div>';
   window.scrollTo(0, 0);
   try {
     const div = document.createElement('div');
@@ -83,7 +84,8 @@ async function route() {
     view.replaceChildren(div);
   } catch (e) {
     console.error(e);
-    view.innerHTML = `<div class="empty"><p class="empty-orn">✗</p><h3>A page got stuck</h3><p>${esc(e.message || e)}</p></div>`;
+    view.innerHTML = '<div class="empty"><p class="empty-orn">♡</p><h3>This page lost its place</h3><p>Check your connection and try once more. Nothing has been lost.</p><button class="btn" id="retry">Try again</button></div>';
+    $('#retry').onclick = route;
   }
   refreshBadges();
 }
@@ -138,7 +140,7 @@ async function boot() {
     } catch (e) { console.error(e); }
   }
   if (me.notMember) {
-    showLogin(`${me.email} isn't on the guest list. (Add it to the members table.)`);
+    showLogin(`${me.email} isn't on the guest list yet. Try the email you were invited with.`);
     return;
   }
   if (isPreview) {

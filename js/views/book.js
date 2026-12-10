@@ -145,7 +145,7 @@ export async function render(el, { db, gift }) {
     pf.on('flip', e => setCount(e.data));
     flash();
   };
-  init().catch(e => { el.querySelector('.bk-stage').innerHTML = `<p class="loading">${esc(e.message)}</p>`; });
+  init().catch(e => { el.querySelector('.bk-stage').innerHTML = `<div class="empty"><p class="empty-orn">♡</p><h3>The book is still being bound</h3><p>Try again in a moment.</p></div>`; });
 
   // Zoom: double-tap, pinch, or the 🔍 button opens the current page in the zoom viewer.
   const stage = $('.bk-stage', el);

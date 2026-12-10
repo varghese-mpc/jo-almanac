@@ -39,6 +39,20 @@ export function deck(root, items, opts = {}) {
   const stage = root.querySelector('.deck');
   const count = root.querySelector('.dc-count');
 
+  // Fit the card stack to what is left of the screen (below the header, above controls + tab bar) so phones never need a page scroll.
+  const fit = () => {
+    if (!root.isConnected) return;
+    const tabs = document.getElementById('tabs');
+    const tabsH = tabs && !tabs.hidden ? tabs.offsetHeight : 0;
+    const top = stage.getBoundingClientRect().top + window.scrollY;
+    const h = window.innerHeight - top - (o.controls ? 88 : 0) - tabsH - 14;
+    stage.style.height = Math.round(Math.max(330, Math.min(640, h))) + 'px';
+  };
+  const fitSoon = () => requestAnimationFrame(() => requestAnimationFrame(fit));
+  const onResize = () => { if (!root.isConnected) return window.removeEventListener('resize', onResize); fit(); };
+  window.addEventListener('resize', onResize);
+  fitSoon(); document.fonts?.ready.then(fitSoon);
+
   function cardHtml(item, depth) {
     const back = o.back?.(item);
     return `<div class="swipe-card tone-${esc(o.tone(item) || 'cream')} ${back ? 'flippable' : ''}" style="--d:${depth}">
@@ -139,7 +153,7 @@ export function deck(root, items, opts = {}) {
     go(n) { i = Math.max(0, Math.min(n, list.length)); render(); },
     update(next, keepIndex = true) { list = next; if (!keepIndex) i = 0; i = Math.min(i, list.length); render(); },
     next: () => fling('left'),
-    destroy() { document.removeEventListener('keydown', onKey); },
+    destroy() { document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); },
   };
 }
 
