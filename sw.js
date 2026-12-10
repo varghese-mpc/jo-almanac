@@ -1,5 +1,5 @@
 /* Service worker: network-first for the app's own files (always fresh), cache as offline fallback. */
-const VERSION = 'v8-noir';
+const VERSION = 'v9-gift';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
@@ -18,6 +18,8 @@ const SHELL = [
   "./js/views/moments.js",
   "./js/views/notes.js",
   "./js/views/records.js",
+  "./js/views/us.js",
+  "./js/views/gift.js",
   "./js/views/today.js",
   "./js/views/treasure.js",
   "./js/whatsapp.js",

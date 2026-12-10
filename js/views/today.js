@@ -2,8 +2,9 @@ import { TOGETHER_SINCE, BIRTHDAY } from '../config.js';
 import { esc, parseDay, isoDay, longDate } from '../ui.js';
 import { forecastFor, dayRand } from '../forecast.js';
 import { deck, confetti } from '../deck.js';
+import { todayIST } from '../db.js';
 
-export async function render(el, { db, me, refreshBadges }) {
+export async function render(el, { db, me, refreshBadges, gift }) {
   const now = new Date();
   const todayIso = isoDay(now);
   const [names, firsts, extra, unread, treasures] = await Promise.all([
@@ -91,15 +92,20 @@ export async function render(el, { db, me, refreshBadges }) {
       <p class="card-body" style="margin-top:10px">${esc(upcoming.f.story || '')}</p></div>` });
 
   cards.push({ tone: 'wine', go: '#/records', html: `<div class="card-center">
-      <p class="card-eyebrow">Our year</p><div style="font-size:64px;margin:18px 0">№</div>
+      <p class="card-eyebrow">Our year</p><div class="heart-big" style="font-size:64px;margin:18px 0">♥</div>
       <div class="card-title">In numbers</div><p class="card-lede" style="margin-top:12px">Tap for the records.</p></div>` });
 
-  cards.push({ tone: 'ink', go: '#/book', html: `<div class="card-center">
-      <p class="card-eyebrow">A 11:11 Publication</p><div style="font-size:64px;margin:18px 0">📖</div>
-      <div class="card-title">Read the book</div><p class="card-lede" style="margin-top:12px">The Jo Dictionary, A 11:11 Publication</p></div>` });
+  if (!gift?.pending) cards.push({ tone: 'ink', go: '#/book', html: `<div class="card-center">
+      <p class="card-eyebrow">Your birthday book</p><div style="font-size:64px;margin:18px 0">📖</div>
+      <div class="card-title">Read the book</div><p class="card-lede" style="margin-top:12px">The Jo Dictionary</p></div>` });
 
   el.innerHTML = `<div id="d"></div>`;
-  deck(el.querySelector('#d'), cards, {
+  // Remember where we were today; start over only after the last card or on a new day.
+  const POS = `almanac-today-pos-${todayIST()}`;
+  const saved = parseInt(sessionStorage.getItem(POS) || '0', 10);
+  const d = deck(el.querySelector('#d'), cards, {
+    start: saved > 0 && saved < cards.length ? saved : 0,
+    onSwipe: () => { if (d.index >= cards.length) sessionStorage.removeItem(POS); else sessionStorage.setItem(POS, String(d.index)); },
     front: c => c.html,
     tone: c => c.tone,
     stamps: { left: 'NEXT', right: '♥' },

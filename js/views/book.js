@@ -1,5 +1,5 @@
-// The flipbook reader for the private gift book (#/book).
-import { esc, $, empty, lightbox } from '../ui.js';
+// The full-screen flipbook reader for the private gift book (#/book).
+import { esc, $, lightbox } from '../ui.js';
 
 const LIB = 'https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js';
 const LAST_KEY = 'almanac-book-page';
@@ -22,15 +22,24 @@ const imgSize = src => new Promise(res => {
   i.src = src;
 });
 
-export async function render(el, { db }) {
+export async function render(el, { db, gift }) {
+  document.body.classList.add('book-full'); // hides masthead + tabs; removed in cleanup
+  el.classList.remove('view-enter'); // a transform on an ancestor would break position:fixed
+  const stop = () => document.body.classList.remove('book-full');
+  const leave = () => {
+    if (gift?.pending) return gift.finish(); // first close of the birthday gift
+    const prev = sessionStorage.getItem('almanac-prev');
+    location.hash = prev && prev !== '#/book' ? prev : '#/lexicon';
+  };
+  const closeBtn = '<button class="bk-close" aria-label="Close the book">✕</button>';
+
   const row = await db.get('records', 'book');
   const paths = row?.data?.pages || [];
   if (!paths.length) {
-    el.innerHTML = empty('Not on the shelf yet', "The book hasn't been placed on the shelf yet.", '<a class="btn small" href="#/lexicon">Back to the Dictionary</a>');
-    return;
+    el.innerHTML = `<div class="bk-wrap">${closeBtn}<div class="empty"><p>The book hasn't been placed on the shelf yet.</p></div></div>`;
+    $('.bk-close', el).onclick = leave;
+    return stop;
   }
-  const title = row.data.title || 'The Jo Dictionary';
-  const subtitle = row.data.subtitle || 'A 11:11 Publication';
   const urls = await Promise.all(paths.map(p => db.bookUrl(p)));
   const size = await imgSize(urls[0]);
   const N = urls.length;
@@ -39,19 +48,15 @@ export async function render(el, { db }) {
 
   el.innerHTML = `
     <div class="bk-wrap">
-      <div class="bk-top"><a class="bk-back" href="#/lexicon">‹ Dictionary</a>
-        <div class="bk-title"><b>${esc(title)}</b> · <i>${esc(subtitle)}</i></div>
-        <button class="bk-zoom" aria-label="Zoom" title="Zoom">🔍</button></div>
-      <div class="bk-frame"><div class="bk-stage"><div class="bk-book"></div></div></div>
-      <div class="bk-nav">
-        <button class="bk-btn" id="bk-prev" aria-label="Previous page">‹</button>
-        <span class="bk-count" id="bk-count">Page ${start + 1} of ${N}</span>
-        <button class="bk-btn" id="bk-next" aria-label="Next page">›</button>
-      </div>
+      ${closeBtn}
+      <div class="bk-stage"><div class="bk-book"></div></div>
+      <span class="bk-count" id="bk-count">${start + 1} / ${N}</span>
     </div>`;
+  $('.bk-close', el).onclick = leave;
 
-  let pf = null, dead = false, cur = start;
-  const setCount = i => { cur = i; $('#bk-count', el).textContent = `Page ${i + 1} of ${N}`; try { localStorage.setItem(LAST_KEY, String(i)); } catch {} };
+  let pf = null, dead = false, cur = start, fade = 0;
+  const flash = () => { const c = $('#bk-count', el); c.classList.add('show'); clearTimeout(fade); fade = setTimeout(() => c.classList.remove('show'), 1800); };
+  const setCount = i => { cur = i; $('#bk-count', el).textContent = `${i + 1} / ${N}`; flash(); try { localStorage.setItem(LAST_KEY, String(i)); } catch {} };
 
   const init = async () => {
     if (dead) return;
@@ -69,20 +74,17 @@ export async function render(el, { db }) {
     const W = 400;
     pf = new window.St.PageFlip(host, {
       width: W, height: Math.round(W * size.h / size.w),
-      size: 'stretch', minWidth: 280, maxWidth: 700,
-      minHeight: 360, maxHeight: 1400,
+      size: 'stretch', minWidth: 200, maxWidth: 1200,
+      minHeight: 300, maxHeight: 2400,
       showCover: true, mobileScrollSupport: false, usePortrait: true,
       flippingTime: 900, maxShadowOpacity: 0.5, drawShadow: true, startPage: start,
     });
     pf.loadFromHTML(pages);
     pf.on('flip', e => setCount(e.data));
-    $('#bk-prev', el).onclick = () => pf.flipPrev();
-    $('#bk-next', el).onclick = () => pf.flipNext();
+    flash();
   };
   init().catch(e => { el.querySelector('.bk-stage').innerHTML = `<p class="loading">${esc(e.message)}</p>`; });
 
-  const zoom = () => lightbox(urls, cur);
-  $('.bk-zoom', el).onclick = zoom;
   // Tap (not drag) on the middle of the book opens the page full-size.
   const stage = $('.bk-stage', el);
   let down = null;
@@ -92,10 +94,10 @@ export async function render(el, { db }) {
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = Date.now() - down.t;
     const r = stage.getBoundingClientRect(), fx = (e.clientX - r.left) / r.width;
     down = null;
-    if (moved < 6 && dt < 300 && fx > 0.2 && fx < 0.8) zoom();
+    if (moved < 6 && dt < 300 && fx > 0.2 && fx < 0.8) lightbox(urls, cur);
   });
-  const key = e => { if (e.key === 'ArrowRight') pf?.flipNext(); else if (e.key === 'ArrowLeft') pf?.flipPrev(); };
+  const key = e => { if (e.key === 'ArrowRight') pf?.flipNext(); else if (e.key === 'ArrowLeft') pf?.flipPrev(); else if (e.key === 'Escape') leave(); };
   document.addEventListener('keydown', key);
 
-  return () => { dead = true; document.removeEventListener('keydown', key); try { pf?.destroy(); } catch {} pf = null; };
+  return () => { dead = true; clearTimeout(fade); stop(); document.removeEventListener('keydown', key); try { pf?.destroy(); } catch {} pf = null; };
 }

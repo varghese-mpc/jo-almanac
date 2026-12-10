@@ -9,12 +9,30 @@ import * as records from './views/records.js';
 import * as importer from './views/import.js';
 import * as treasure from './views/treasure.js';
 import * as book from './views/book.js';
+import * as us from './views/us.js';
+import * as giftView from './views/gift.js';
 
-const views = { today, lexicon, firsts, moments, notes, records, treasure, book, import: importer };
+const views = { today, lexicon, firsts, us, records, treasure, book, import: importer };
 const view = $('#view');
 let me = null;
 
+// ---------- birthday gift gate (Jo only) ----------
+const JO_EMAIL = 'jomolyohannanjo@gmail.com';
+const isJo = u => !!u && (u.email?.toLowerCase() === JO_EMAIL || (isPreview && u.email === 'a@preview'));
+const gift = {
+  pending: false, unwrapped: false,
+  async finish() {
+    try { await db.upsert('records', { id: 'gift-book', data: { opened_at: new Date().toISOString() } }); } catch (e) { console.error(e); }
+    gift.pending = false;
+    $('#tabs').hidden = false;
+    toast('Happy birthday, Jo ♥ The whole almanac is yours now');
+    if (location.hash === '#/today') route(); else location.hash = '#/today';
+  },
+};
+
 $('#kicker').textContent = fullDate(new Date());
+
+const demoGift = { pending: true, finish() { toast('Happy birthday, Jo ♥ The whole almanac is yours now'); location.hash = '#/treasure'; } };
 
 // ---------- unread badges ----------
 export const seenKey = what => `almanac-seen-${what}-${me?.email}`;
@@ -25,8 +43,7 @@ export async function refreshBadges() {
     const lastSeen = localStorage.getItem(seenKey('moments')) || '1970';
     const newMoments = m.filter(x => x.author !== me.email && x.created_at > lastSeen).length;
     const newNotes = n.filter(x => x.author !== me.email && !x.read_at).length;
-    setBadge('moments', newMoments);
-    setBadge('notes', newNotes);
+    setBadge('us', newMoments + newNotes);
     setBadge('treasure', t.filter(x => x.recipient === me.email && x.unlocked && !x.opened_at).length);
     return { newMoments, newNotes };
   } catch { /* offline: ignore */ }
@@ -40,8 +57,17 @@ function setBadge(name, n) {
 // ---------- router ----------
 let cleanup = null;
 async function route() {
-  const name = (location.hash.replace(/^#\/?/, '').split('/')[0]) || 'today';
-  const v = views[name] || today;
+  let name = (location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]) || 'today';
+  const demo = !isJo(me) && /\?preview=1/.test(location.hash) && (name === 'gift' || name === 'book'); // Varghese's dry run, never saved
+  if (name === 'moments' || name === 'notes') { // old routes now live inside the Us tab
+    try { localStorage.setItem('almanac-us-seg', name); } catch {}
+    return location.replace('#/us');
+  }
+  const gated = !demo && gift.pending && !(name === 'book' && gift.unwrapped);
+  if (gated) name = 'gift';
+  const v = (gated || name === 'gift') ? giftView : (views[name] || today);
+  $('#tabs').hidden = gated || demo || name === 'book';
+  if (name !== 'book' && name !== 'gift') sessionStorage.setItem('almanac-prev', location.hash || '#/today');
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (name === 'records' && a.dataset.tab === 'today') || (name === 'book' && a.dataset.tab === 'lexicon')));
   if (typeof cleanup === 'function') cleanup();
   view.innerHTML = '<p class="loading">Turning the pages…</p>';
@@ -49,7 +75,7 @@ async function route() {
   try {
     const div = document.createElement('div');
     div.className = 'view-enter';
-    cleanup = await v.render(div, { db, me, refreshBadges, seenKey });
+    cleanup = await v.render(div, { db, me, refreshBadges, seenKey, gift: demo ? demoGift : gift, isJo: isJo(me), onUnwrap: () => { if (demo) location.hash = '#/book?preview=1'; else { gift.unwrapped = true; if (location.hash === '#/book') route(); else location.hash = '#/book'; } } });
     view.replaceChildren(div);
   } catch (e) {
     console.error(e);
@@ -117,6 +143,9 @@ async function boot() {
     bar.innerHTML = `<span><b>Preview mode</b> — saved in this browser only. Viewing as <b>${esc(me.name)}</b>.</span><button class="btn small ghost">Switch</button>`;
     bar.querySelector('button').onclick = () => db.switchUser();
     $('.masthead').after(bar);
+  }
+  if (isJo(me)) {
+    try { gift.pending = !(await db.get('records', 'gift-book'))?.data?.opened_at; } catch (e) { console.error(e); gift.pending = false; }
   }
   window.addEventListener('hashchange', route);
   db.subscribe('moments', refreshBadges);

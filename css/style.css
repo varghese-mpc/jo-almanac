@@ -403,9 +403,9 @@ main { padding-top: 12px; }
 .m-got { text-align: center; font-size: 14px; opacity: .9; }
 .tone-photo .m-got { color: #fff; }
 
-.cam { position: fixed; inset: 0; z-index: 90; background: #0d0a08; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
+.cam { position: fixed; inset: 0; z-index: 200; background: #0d0a08; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
 .cam-frame { position: relative; width: min(92vw, 480px); aspect-ratio: 1; border-radius: 44px; overflow: hidden; background: #241b15; }
-.cam-frame video, .cam-shot { width: 100%; height: 100%; object-fit: cover; }
+.cam-frame video, .cam-shot { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 .cam-frame video.mirror { transform: scaleX(-1); }
 .cam-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 30px; color: #fff; font: italic 500 30px/1.25 var(--display); background: linear-gradient(160deg, #b36b00, #7a3f00); outline: none; }
 .cam-text:empty::before { content: attr(data-ph); opacity: .5; }
@@ -586,3 +586,40 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); bo
 .sp-float { position: fixed; bottom: -30px; z-index: 2; pointer-events: none; color: #ff8fa8; font-size: 18px; line-height: 1; text-shadow: 0 0 10px rgba(255,200,60,.8); opacity: 0; animation: spfloat 9s ease-in-out forwards; }
 @keyframes spfloat { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 10% { opacity: .75; } 50% { transform: translate(var(--dx), -55vh) scale(1); } 90% { opacity: .5; } 100% { opacity: 0; transform: translate(calc(var(--dx) * -.6), -112vh) scale(.9); } }
 @media (prefers-reduced-motion: reduce) { .sp-float, .sp-heart { display: none !important; } }
+
+/* ---- v9: hidden must always win (it was being overridden by display:flex/grid on the camera overlays) ---- */
+[hidden] { display: none !important; }
+.cam-frame video { z-index: 1; background: #000; }
+.cam-shot, .cam-text, .cam-caption, .cam-msg { z-index: 2; }
+.cam-msg { pointer-events: none; }
+
+/* ---- segment switch (Us tab) ---- */
+.seg { display: flex; gap: 4px; padding: 4px; margin: 0 0 14px; border: 1px solid var(--accent-2); border-radius: 999px; background: rgba(0,0,0,.45); }
+.seg button { flex: 1; border: 0; border-radius: 999px; padding: 9px 12px; background: none; color: var(--accent); font: 700 14px/1 var(--serif); letter-spacing: .04em; cursor: pointer; }
+.seg button.on { background: var(--accent); color: #1a1200; box-shadow: 0 0 14px rgba(255,200,40,.5); }
+
+/* ---- birthday gift gate ---- */
+.gift { min-height: calc(100dvh - 190px); display: grid; place-items: center; text-align: center; }
+.gift-card { position: relative; width: min(82vw, 340px); aspect-ratio: 4/5; border: 2px solid var(--accent-2); border-radius: 28px; background: radial-gradient(circle at 50% 30%, #2a1f05, #0b0906 70%); color: var(--accent); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; box-shadow: 0 0 40px rgba(255,200,40,.45), inset 0 0 40px rgba(255,200,40,.12); animation: giftglow 2.6s ease-in-out infinite; overflow: hidden; }
+.gift-card .gift-ico { font-size: 92px; line-height: 1; filter: drop-shadow(0 0 18px rgba(255,200,40,.8)); animation: tabhop 2.2s ease-in-out infinite; }
+.gift-card h2 { margin: 6px 0 0; font-size: 28px; color: #fff3b8; }
+.gift-card p { margin: 0; font-style: italic; opacity: .85; }
+.gift-card.open { animation: giftopen .9s ease-in forwards; }
+@keyframes giftglow { 50% { box-shadow: 0 0 70px rgba(255,200,40,.75), inset 0 0 50px rgba(255,200,40,.2); } }
+@keyframes giftopen { 30% { transform: scale(1.08) rotate(-2deg); } 100% { transform: scale(1.5); opacity: 0; filter: blur(6px); } }
+.gift-welcome-card { margin: 0 0 14px; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--accent-2); border-radius: 18px; background: linear-gradient(135deg, #2a1f05, #0b0906); text-decoration: none; color: var(--accent); box-shadow: 0 0 18px rgba(255,200,40,.25); }
+.gift-welcome-card b { display: block; font-family: var(--display); color: #fff3b8; font-size: 17px; }
+.gift-welcome-card span.ic { font-size: 34px; }
+.gift-status { font-size: 13px; color: var(--ink-3); font-style: italic; margin: 8px 0 0; }
+.heart-big { color: var(--accent); text-shadow: 0 0 18px rgba(255,200,40,.8); }
+
+/* ---- book: full screen reader ---- */
+body.book-full { background: #000; padding: 0; overflow: hidden; }
+body.book-full .masthead, body.book-full .tabs, body.book-full .preview-bar, body.book-full #sparkle, body.book-full #install-pill { display: none !important; }
+body.book-full::before { display: none; }
+.bk-wrap { position: fixed; inset: 0; z-index: 100; background: #000; max-width: none; margin: 0; }
+.bk-stage { position: absolute; inset: 0; width: auto; height: auto; min-height: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.bk-close { position: absolute; z-index: 5; top: calc(env(safe-area-inset-top) + 12px); left: 12px; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(255,200,40,.5); background: rgba(0,0,0,.6); color: var(--accent); font-size: 17px; line-height: 1; cursor: pointer; }
+.bk-count { position: absolute; z-index: 5; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 12px); transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: rgba(0,0,0,.55); color: #e9dcc6; font: italic 500 13px/1 var(--serif); min-width: 0; opacity: 0; transition: opacity .5s; pointer-events: none; }
+.bk-count.show { opacity: .9; }
+.bk-wrap .loading, .bk-wrap .empty { position: absolute; inset: 0; display: grid; place-content: center; color: #e9dcc6; }

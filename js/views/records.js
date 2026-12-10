@@ -95,7 +95,7 @@ export async function render(el, ctx) {
   if (S) deck($('#d', el), cards(S), {
     front: c => c.html, tone: c => c.tone,
     stamps: { left: 'NEXT', right: '♥' },
-    end: () => `<div class="deck-end"><p class="empty-orn">№</p><h3>That's the year.</h3><p>Here's to the next one.</p><button class="btn small" data-restart>Watch again</button></div>`,
+    end: () => `<div class="deck-end"><p class="empty-orn heart-big">♥</p><h3>That's the year.</h3><p>Here's to the next one.</p><button class="btn small" data-restart>Watch again</button></div>`,
   });
 
   $('#chat', el).onchange = async e => {
