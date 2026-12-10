@@ -108,7 +108,7 @@ export function deck(root, items, opts = {}) {
     card.addEventListener('pointerdown', e => {
       if (busy || e.target.closest('button, a, input, textarea, select, [data-nodrag]')) return;
       dragging = true; id = e.pointerId; sx = e.clientX; sy = e.clientY; dx = dy = 0; t0 = performance.now();
-      card.setPointerCapture(id);
+      try { card.setPointerCapture(id); } catch {}
       card.style.transition = 'none';
     });
     card.addEventListener('pointermove', e => {
