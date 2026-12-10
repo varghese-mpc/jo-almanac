@@ -35,7 +35,8 @@ async function supabaseBackend() {
     async signIn(email) {
       const { error } = await sb.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: location.origin + location.pathname },
+        // Always land on the real site, even if the link was requested from a local preview.
+        options: { emailRedirectTo: 'https://varghese-mpc.github.io/jo-almanac/' },
       });
       if (error) throw error;
     },
