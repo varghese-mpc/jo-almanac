@@ -430,3 +430,6 @@ main { padding-top: 12px; }
 .cal-day.has { color: var(--ink); border-color: var(--accent-2); }
 .cal-day[style*="background-image"] span { position: absolute; left: 5px; top: 4px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .cal-day i { position: absolute; right: 4px; bottom: 3px; font: 700 10px var(--serif); background: var(--accent); color: #fff; border-radius: 6px; padding: 1px 4px; font-style: normal; }
+
+.t-photo { height: 46%; margin: -26px -24px 16px; background: #2a2119 center/cover; cursor: zoom-in; flex: none; }
+.tabs .ico { font-size: 18px; }

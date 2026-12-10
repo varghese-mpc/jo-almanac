@@ -2,14 +2,22 @@
 
 A small, private web app: the reference book of us.
 
+Everything is a swipe deck: swipe right to ♥, left for next, ↺ to go back, tap to turn a card over.
+
 | Section | What it is |
 |---|---|
-| **Today** | Day counter, a daily "forecast", the name of the day, and *on this day* from our history. |
-| **Lexicon** | Every name, dictionary-style: when it arrived, where it came from, what it means. |
-| **Firsts** | A timeline of firsts with photos, plus a photo wall. |
-| **Moments** | Snap a photo or write a line through the day; the other sees a badge. |
-| **Notes** | Sticky notes on the fridge door for the other to find (with "seen ✓"). |
-| **Records** | Stats from our WhatsApp export, worked out on the phone itself. |
+| **Today** | A deck of today's cards: day counter, forecast, name of the day, on this day, new notes and treasures. |
+| **Dictionary** | *The Jo Dictionary*: every name as a card. Tap it to read the meaning and origin. |
+| **Firsts** | Firsts as photo cards; tap the sides to flip through photos. There's also a photo wall. |
+| **Moments** | A Locket-style camera, captions on photos, emoji reactions, a 🔥 streak and a history calendar. |
+| **Notes** | Sticky notes for each other, with "seen ✓". |
+| **Treasure** | Gifts that unlock on a date (locked chest with a countdown) or stay hidden until their day. |
+| **Records** | "Our year in numbers" from the WhatsApp export. Reached from the last card on Today. |
+
+### Treasure rules (enforced by the database, not just the app)
+- **Locked chest:** she sees the title, hint and countdown. The contents can't be read until the unlock date (India time).
+- **Hidden:** doesn't exist for her until its day. She only sees a count, as in "2 more hidden somewhere".
+- Once its day arrives, a hidden treasure stays findable, so a missed day doesn't lose the gift.
 
 Plain HTML/CSS/JS, no build step. Hosted on GitHub Pages, with data in Supabase (free tier).
 

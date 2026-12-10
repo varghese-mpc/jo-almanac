@@ -7,8 +7,9 @@ import * as moments from './views/moments.js';
 import * as notes from './views/notes.js';
 import * as records from './views/records.js';
 import * as importer from './views/import.js';
+import * as treasure from './views/treasure.js';
 
-const views = { today, lexicon, firsts, moments, notes, records, import: importer };
+const views = { today, lexicon, firsts, moments, notes, records, treasure, import: importer };
 const view = $('#view');
 let me = null;
 
@@ -19,12 +20,13 @@ export const seenKey = what => `almanac-seen-${what}-${me?.email}`;
 export async function refreshBadges() {
   if (!me) return;
   try {
-    const [m, n] = await Promise.all([db.list('moments'), db.list('notes')]);
+    const [m, n, t] = await Promise.all([db.list('moments'), db.list('notes'), db.treasures().catch(() => [])]);
     const lastSeen = localStorage.getItem(seenKey('moments')) || '1970';
     const newMoments = m.filter(x => x.author !== me.email && x.created_at > lastSeen).length;
     const newNotes = n.filter(x => x.author !== me.email && !x.read_at).length;
     setBadge('moments', newMoments);
     setBadge('notes', newNotes);
+    setBadge('treasure', t.filter(x => x.recipient === me.email && x.unlocked && !x.opened_at).length);
     return { newMoments, newNotes };
   } catch { /* offline: ignore */ }
 }
@@ -39,7 +41,7 @@ let cleanup = null;
 async function route() {
   const name = (location.hash.replace(/^#\/?/, '').split('/')[0]) || 'today';
   const v = views[name] || today;
-  $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name));
+  $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (name === 'records' && a.dataset.tab === 'today')));
   if (typeof cleanup === 'function') cleanup();
   view.innerHTML = '<p class="loading">Turning the pages…</p>';
   window.scrollTo(0, 0);
