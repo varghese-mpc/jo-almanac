@@ -9,7 +9,7 @@ const form = (n = {}) => `
   <label class="f">Used in a sentence<input type="text" name="example" value="${esc(n.example)}"></label>
   <label class="f">Status
     <select name="status">
-      ${['in use', 'rare', 'retired'].map(s => `<option ${n.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+      ${['in use', 'rare', 'retired', 'future'].map(s => `<option ${n.status === s ? 'selected' : ''}>${s}</option>`).join('')}
     </select>
   </label>`;
 
@@ -20,7 +20,7 @@ const toRow = fd => {
 };
 
 export async function render(el, { db }) {
-  const names = await db.list('names', { order: 'first_used', asc: true });
+  const names = await db.list('names', { order: 'created_at', asc: true }); // book order, then newest last
 
   const entry = n => `
     <article class="lex-entry" data-id="${esc(n.id)}" data-q="${esc(`${n.name} ${n.meaning} ${n.origin}`.toLowerCase())}">
@@ -38,7 +38,7 @@ export async function render(el, { db }) {
 
   el.innerHTML = `
     <div class="sec-head">
-      <div><p class="eyebrow">Part I</p><h2>The Lexicon</h2><p>Every name, in the order it arrived.</p></div>
+      <div><p class="eyebrow">Part I · A 11:11 Publication</p><h2>The Jo Dictionary</h2><p>Every name, in the order it arrived.</p></div>
       <button class="btn small" id="add">+ Name</button>
     </div>
     ${names.length > 4 ? `<input type="search" class="lex-search" placeholder="Look up a name…" id="q">` : ''}

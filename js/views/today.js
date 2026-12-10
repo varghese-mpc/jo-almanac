@@ -73,8 +73,8 @@ export async function render(el, { db, me, refreshBadges }) {
           <div class="w">${esc(word.name)}</div>
           ${word.pronounce ? `<div class="p">/${esc(word.pronounce)}/</div>` : ''}
           <p class="m">${esc(word.meaning || word.origin || '')}</p>
-          <a href="#/lexicon" style="font-size:14px">Open the Lexicon →</a>
-        ` : `<p class="m" style="font-style:italic;color:var(--ink-3)">The Lexicon is empty. Add the first name →</p><a class="btn small" href="#/lexicon">Open the Lexicon</a>`}
+          <a href="#/lexicon" style="font-size:14px">Open the Jo Dictionary →</a>
+        ` : `<p class="m" style="font-style:italic;color:var(--ink-3)">The dictionary is empty. Add the first name →</p><a class="btn small" href="#/lexicon">Open the Jo Dictionary</a>`}
       </section>
     </div>
 
