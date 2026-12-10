@@ -1,5 +1,5 @@
 /* Service worker: network-first for the app's own files (always fresh), cache as offline fallback. */
-const VERSION = 'v13-tidy';
+const VERSION = 'v14-tabs';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',

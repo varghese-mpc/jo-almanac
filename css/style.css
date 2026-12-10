@@ -788,3 +788,12 @@ main { padding-top: 12px; }
 .pm-head { padding: 10px 12px 12px; margin-bottom: 14px; }
 .pm-head h2 { font-size: 22px; margin: 0 0 2px; }
 .pm-sub { margin: 0 0 8px; font-size: 12.5px; }
+
+/* ---- v14: "Today" label under its icon, nothing cropped in the installed app ---- */
+.tabs { padding-bottom: max(env(safe-area-inset-bottom), 6px); }
+.tabs a:first-child { flex-direction: column; gap: 3px; font-size: 10px; letter-spacing: .02em; }
+.tabs a:first-child .lbl { position: static; line-height: 1; white-space: nowrap; overflow: visible; }
+.tabs a:first-child .ico { margin-top: 2px; }
+@media (max-width: 400px) { .tabs a:first-child { gap: 2px; font-size: 9.5px; } }
+.tabs a:first-child .ico { margin-top: 0; }
+.tabs a:first-child .lbl { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; }
