@@ -1,0 +1,8 @@
+# Never commit chats, exports or private data
+*.txt
+*.zip
+*.pdf
+private/
+data/
+node_modules/
+.claude/
