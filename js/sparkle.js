@@ -6,10 +6,10 @@ if (!reduce) {
   document.body.prepend(cv);
   const ctx = cv.getContext('2d');
   let W = 0, H = 0, dpr = 1, ps = [];
-  const COLS = ['255,248,200', '255,215,80', '255,255,255', '255,190,40'];
+  const COLS = ['255,255,255', '255,252,225', '255,255,255', '255,236,150'];
   const make = () => ({
     x: Math.random() * W, y: Math.random() * H,
-    r: 1 + Math.random() * 2.6, star: Math.random() < 0.45,
+    r: 1.4 + Math.random() * 3.4, star: Math.random() < 0.45,
     vx: (Math.random() - 0.5) * 0.12, vy: -0.05 - Math.random() * 0.15,
     ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 1.6,
     c: COLS[(Math.random() * COLS.length) | 0],
@@ -19,7 +19,7 @@ if (!reduce) {
     W = innerWidth; H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.max(30, Math.min(70, Math.round(W * H / 9000)));
+    const n = Math.max(55, Math.min(120, Math.round(W * H / 4500)));
     ps = Array.from({ length: n }, make);
   }
   function star(x, y, r) {
@@ -42,7 +42,12 @@ if (!reduce) {
       if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; }
       if (p.x < -10) p.x = W + 10; else if (p.x > W + 10) p.x = -10;
       const a = 0.5 + 0.5 * Math.sin(t / 1000 * p.sp + p.ph);
-      ctx.fillStyle = `rgba(${p.c},${(a * 0.9).toFixed(2)})`;
+      // soft warm halo first, then a bright core: reads as real glitter on saffron
+      const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4.5);
+      halo.addColorStop(0, `rgba(255,255,240,${(a * 0.55).toFixed(2)})`);
+      halo.addColorStop(1, 'rgba(255,230,120,0)');
+      ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 4.5, 0, 6.28); ctx.fill();
+      ctx.fillStyle = `rgba(${p.c},${Math.min(1, 0.35 + a).toFixed(2)})`;
       if (p.star) star(p.x, p.y, p.r * (0.5 + a * 0.6));
       else { ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.6, 0, 6.28); ctx.fill(); }
     }
