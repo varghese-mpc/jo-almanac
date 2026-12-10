@@ -433,3 +433,5 @@ main { padding-top: 12px; }
 
 .t-photo { height: 46%; margin: -26px -24px 16px; background: #2a2119 center/cover; cursor: zoom-in; flex: none; }
 .tabs .ico { font-size: 18px; }
+
+.tabs[hidden] { display: none; }

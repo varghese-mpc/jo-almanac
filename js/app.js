@@ -61,7 +61,7 @@ async function route() {
 // The magic-link redirect drops the hash, so stash the code first.
 const INVITE_KEY = 'almanac-invite';
 {
-  const m = location.hash.match(/^#/?join/([^/?#]+)/);
+  const m = location.hash.match(/^#\/?join\/([^/?#]+)/);
   if (m) {
     try { localStorage.setItem(INVITE_KEY, decodeURIComponent(m[1])); } catch {}
     history.replaceState(null, '', location.pathname + location.search);
