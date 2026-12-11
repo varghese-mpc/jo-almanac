@@ -1,5 +1,5 @@
 /* Service worker: cache-first app shell (instant load), refreshed in the background; new VERSION = new worker. */
-const VERSION = 'v18-fast';
+const VERSION = 'v19-push';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
@@ -9,6 +9,7 @@ const SHELL = [
   "./js/db.js",
   "./js/deck.js",
   "./js/forecast.js",
+  "./js/push.js",
   "./js/sparkle.js",
   "./js/tour.js",
   "./js/ui.js",
@@ -76,4 +77,34 @@ self.addEventListener('fetch', (e) => {
     if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
     return net.catch(() => caches.match('./index.html'));
   }));
+});
+
+// ---- Web Push ----
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
+  e.waitUntil((async () => {
+    await self.registration.showNotification(d.title || 'Our Almanac', {
+      body: d.body || '', icon: './icon-192.png', badge: './icon-192.png',
+      tag: d.tag || 'almanac', renotify: true, data: { url: d.url || '#/today' },
+    });
+    try { if (self.navigator.setAppBadge) await self.navigator.setAppBadge(1); } catch {}
+  })());
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '#/today';
+  e.waitUntil((async () => {
+    try { if (self.navigator.clearAppBadge) await self.navigator.clearAppBadge(); } catch {}
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) {
+      if (c.url.startsWith(self.registration.scope)) {
+        try { await c.focus(); } catch {}
+        try { await c.navigate(new URL(url, self.registration.scope).href); } catch { c.postMessage({ hash: url }); }
+        return;
+      }
+    }
+    await self.clients.openWindow('./' + url);
+  })());
 });

@@ -153,6 +153,12 @@ async function supabaseBackend() {
       const { data } = await sb.storage.from('treasures').createSignedUrl(path, 3600);
       return data?.signedUrl || '';
     },
+    async savePushSub(sub) {
+      const j = sub.toJSON();
+      const { error } = await sb.from('push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, ua: navigator.userAgent.slice(0, 200) });
+      if (error) throw error;
+    },
+    async deletePushSub(endpoint) { await sb.from('push_subs').delete().eq('endpoint', endpoint); },
     subscribe(table, cb) {
       const ch = sb.channel(`rt-${table}-${crypto.randomUUID()}`)
         .on('postgres_changes', { event: '*', schema: 'public', table }, cb)
@@ -173,6 +179,8 @@ function previewBackend() {
   const meEmail = () => localStorage.getItem(KEY + 'me') || 'b@preview';
 
   const api = {
+    async savePushSub() {},
+    async deletePushSub() {},
     async session() { return { preview: true }; },
     async signIn() {},
     async signOut() {},

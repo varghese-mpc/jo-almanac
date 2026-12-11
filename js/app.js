@@ -78,6 +78,7 @@ function setBadge(name, n) {
 let cleanup = null;
 async function route() {
   let name = (location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]) || 'today';
+  if (/^#\/?us\?seg=notes/.test(location.hash)) { try { localStorage.setItem('almanac-us-seg', 'notes'); } catch {} } // from a push notification
   const demo = !isJo(me) && /\?preview=1/.test(location.hash) && (name === 'gift' || name === 'book'); // Varghese's dry run, never saved
   if (name === 'moments' || name === 'notes') { // old routes now live inside the Us tab
     try { localStorage.setItem('almanac-us-seg', name); } catch {}

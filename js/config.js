@@ -15,3 +15,6 @@ export const PEOPLE = { a: 'Jo', b: 'Varghese' };
 
 // Jo's birthday (MM-DD) — the Today page dresses up on this day.
 export const BIRTHDAY = '12-11';
+
+// Web Push public key (VAPID). The private key lives only in the database (app_secrets).
+export const VAPID_PUBLIC_KEY = 'BBAGCKidAP8-fE56fEN7ZLM0kzd5pAnzZZJWmjqtglz-nLSHt_hCgLY6oiLMm-9O8l02Qs20ZHC6MMBAmRnKtgI';

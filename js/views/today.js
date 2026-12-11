@@ -3,6 +3,7 @@ import { esc, parseDay, isoDay, longDate } from '../ui.js';
 import { forecastFor, dayRand } from '../forecast.js';
 import { deck, confetti } from '../deck.js';
 import { todayIST } from '../db.js';
+import { mountPushPill } from '../push.js';
 
 export async function render(el, { db, me, refreshBadges, gift }) {
   const now = new Date();
@@ -94,6 +95,7 @@ export async function render(el, { db, me, refreshBadges, gift }) {
       <div class="card-title">Read the book</div><p class="card-lede" style="margin-top:12px">The Jo Dictionary</p></div>` });
 
   el.innerHTML = `<div id="d"></div>`;
+  mountPushPill(el, db);
   // Remember where we were today; start over only after the last card or on a new day.
   const POS = `almanac-today-pos-${todayIST()}`;
   const saved = parseInt(sessionStorage.getItem(POS) || '0', 10);

@@ -2,6 +2,7 @@ import { esc, $, sheet, toast, parseDay, longDate, isoDay, timeAgo, wirePhotoPre
 import { todayIST } from '../db.js';
 import { deck, confetti } from '../deck.js';
 import { startTour } from '../tour.js';
+import { mountPushRow } from '../push.js';
 
 const daysUntil = d => Math.round((parseDay(d) - parseDay(todayIST())) / 86400000);
 
@@ -66,7 +67,9 @@ export async function render(el, ctx) {
           <button class="icon-btn" data-remove="${esc(t.id)}" aria-label="Remove">🗑</button>
         </div>`).join('') : `<p style="color:var(--ink-3);font-style:italic;margin-top:6px">Nothing hidden yet. Plant something for ${esc(other)} to find on a random Tuesday.</p>`}
     </div>
-    <p class="replay-tour"><a id="replay-tour">Replay the tour</a></p>`;
+    <p class="replay-tour"><a id="replay-tour">Replay the tour</a></p>
+    <div id="push-row"></div>`;
+  mountPushRow($('#push-row', el), db);
 
   deck($('#d', el), mine, {
     tone: t => (t.opened_at ? 'cream' : t.unlocked ? 'gold' : 'ink'),

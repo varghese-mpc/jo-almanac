@@ -289,3 +289,48 @@ create trigger permissions_guard before update on permissions for each row execu
 do $$ begin
   alter publication supabase_realtime add table permissions;
 exception when others then null; end $$;
+
+
+-- ============================================================
+--  Web Push (notify edge function)
+--  Secrets (vapid_private, vapid_public, vapid_subject, notify_secret)
+--  are inserted into app_secrets by hand, never committed:
+--    insert into app_secrets(k,v) values ('vapid_private','<PRIVATE KEY>'), ...
+-- ============================================================
+create table if not exists push_subs (endpoint text primary key, email text not null default (auth.jwt() ->> 'email'), p256dh text, auth text, ua text, created_at timestamptz default now());
+alter table push_subs enable row level security;
+create table if not exists app_secrets (k text primary key, v text);
+alter table app_secrets enable row level security;  -- no policies: service role only
+create extension if not exists pg_net with schema extensions;
+
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='push_subs' and policyname='own subs select') then
+    create policy "own subs select" on push_subs for select using (is_member() and email = auth.jwt() ->> 'email'); end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='push_subs' and policyname='own subs insert') then
+    create policy "own subs insert" on push_subs for insert with check (is_member() and email = auth.jwt() ->> 'email'); end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='push_subs' and policyname='own subs update') then
+    create policy "own subs update" on push_subs for update using (is_member() and email = auth.jwt() ->> 'email') with check (is_member() and email = auth.jwt() ->> 'email'); end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='push_subs' and policyname='own subs delete') then
+    create policy "own subs delete" on push_subs for delete using (is_member() and email = auth.jwt() ->> 'email'); end if;
+end $$;
+
+create or replace function notify_push() returns trigger language plpgsql security definer set search_path = public, extensions as $$
+declare s text;
+begin
+  select v into s from public.app_secrets where k = 'notify_secret';
+  if s is null then return null; end if;
+  perform net.http_post(url := 'https://knpiimncwcolpuexphbu.supabase.co/functions/v1/notify',
+    headers := jsonb_build_object('Content-Type','application/json','x-notify-secret', s),
+    body := jsonb_build_object('table', TG_TABLE_NAME, 'op', TG_OP, 'record', to_jsonb(NEW)));
+  return null;
+exception when others then return null;
+end $$;
+revoke all on function notify_push() from public, anon, authenticated;
+
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname='notify_push_moments') then create trigger notify_push_moments after insert on moments for each row execute function notify_push(); end if;
+  if not exists (select 1 from pg_trigger where tgname='notify_push_notes') then create trigger notify_push_notes after insert on notes for each row execute function notify_push(); end if;
+  if not exists (select 1 from pg_trigger where tgname='notify_push_perm_ins') then create trigger notify_push_perm_ins after insert on permissions for each row execute function notify_push(); end if;
+  if not exists (select 1 from pg_trigger where tgname='notify_push_perm_upd') then create trigger notify_push_perm_upd after update of status on permissions for each row when (old.status is distinct from new.status) execute function notify_push(); end if;
+  if not exists (select 1 from pg_trigger where tgname='notify_push_treasures') then create trigger notify_push_treasures after insert on treasures for each row execute function notify_push(); end if;
+end $$;
