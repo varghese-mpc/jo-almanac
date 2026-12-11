@@ -9,6 +9,26 @@ let mode = 'deck';
 let dayFilter = null;
 let month = null; // 'YYYY-MM' shown in the calendar
 
+const DONE_KEY = 'moments-done';
+const readDone = () => { try { return JSON.parse(localStorage.getItem(DONE_KEY)) || {}; } catch { return {}; } };
+
+async function savePhoto(url, created) {
+  try {
+    const blob = await (await fetch(url)).blob();
+    const file = new File([blob], `moment-${isoDay(new Date(created))}.jpg`, { type: blob.type || 'image/jpeg' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); toast('Saved 💛'); } catch (e) { if (e.name !== 'AbortError') throw e; }
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file.name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Saved 💛');
+  } catch { toast('Could not save that photo. Try again ♥'); }
+}
+
 // Days in a row (ending today or yesterday) on which you both shared something.
 function streak(list, people) {
   const byDay = {};
@@ -30,6 +50,11 @@ export async function render(el, ctx) {
   const people = [...new Set(list.map(m => m.author))];
   const st = people.length >= 2 ? streak(list, people) : 0;
   const shown = dayFilter ? list.filter(m => isoDay(new Date(m.created_at)) === dayFilter) : list;
+
+  // Already swiped through everything today (and nothing newer since)? Keep the end card.
+  const done = readDone();
+  const newest = shown[0]?.created_at || '';
+  const finished = !dayFilter && shown.length && done.day === isoDay(new Date()) && done.latest >= newest;
 
   el.innerHTML = `
     <div class="sec-head">
@@ -68,6 +93,8 @@ export async function render(el, ctx) {
     $$('[data-day]', el).forEach(b => (b.onclick = () => { dayFilter = b.dataset.day; mode = 'deck'; render(el, ctx); }));
   } else {
     deck($('#d', el), shown, {
+      start: finished ? shown.length : 0,
+      onSwipe: (dir, m) => { if (!dayFilter && m === shown[shown.length - 1]) localStorage.setItem(DONE_KEY, JSON.stringify({ day: isoDay(new Date()), latest: newest })); },
       tone: m => (m.photo ? 'photo' : TEXT_TONES[list.indexOf(m) % TEXT_TONES.length]),
       stamps: { left: 'NEXT', right: '♥' },
       front: m => {
@@ -82,14 +109,15 @@ export async function render(el, ctx) {
           : reactionBar(m, me.email);
         if (m.photo) return `<div class="ph-wrap"><img class="on" src="${esc(urls[m.id])}" alt="" draggable="false"></div>
           <div class="ph-shade"></div>${head}
+          <button class="m-dl" data-dl="${esc(m.id)}" aria-label="Download photo">↓</button>
           ${m.note ? `<div class="m-caption">${esc(m.note)}</div>` : ''}
           <div class="m-foot">${reacts}</div>`;
         return `${head}<div class="card-center"><p class="card-lede" style="font-size:clamp(26px,7.5vw,38px)">${esc(m.note)}</p></div><div class="m-foot">${reacts}</div>`;
       },
       onTap: (m, e) => { if (m.photo) { lightbox([urls[m.id]]); return true; } },
-      end: () => `<div class="deck-end"><p class="empty-orn">◉</p><h3>${shown.length ? "You're all caught up" : 'Nothing shared yet'}</h3>
-        <p>${shown.length ? 'Send one back?' : 'Open the camera and send the first moment.'}</p>
-        <button class="btn small accent" data-snap>📸 Open camera</button>${shown.length ? ' <button class="btn small ghost" data-restart>See again</button>' : ''}</div>`,
+      end: () => `<div class="deck-end"><p class="empty-orn">◉</p><h3>${shown.length ? "You're all caught up 💛" : 'Nothing shared yet'}</h3>
+        <p>${shown.length ? 'New moments will appear here' : 'Open the camera and send the first moment.'}</p>
+        <button class="btn small accent" data-snap>📸 Open camera</button>${shown.length ? ' <button class="btn small ghost" data-restart>↺ Rewind today</button>' : ''}</div>`,
     });
   }
 
@@ -110,6 +138,9 @@ export async function render(el, ctx) {
     if (e.target.closest('#snap, [data-snap]')) return snap();
     if (e.target.closest('#mode')) { mode = mode === 'deck' ? 'calendar' : 'deck'; return render(el, ctx); }
     if (e.target.closest('#clear')) { dayFilter = null; return render(el, ctx); }
+    if (e.target.closest('[data-restart]')) { localStorage.removeItem(DONE_KEY); return; }
+    const dl = e.target.closest('[data-dl]');
+    if (dl) { e.stopPropagation(); const m = list.find(x => x.id === dl.dataset.dl); return savePhoto(urls[m.id], m.created_at); }
     const r = e.target.closest('[data-react]');
     if (r) {
       const m = list.find(x => x.id === r.dataset.react);
