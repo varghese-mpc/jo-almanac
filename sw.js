@@ -1,5 +1,5 @@
-/* Service worker: network-first for the app's own files (always fresh), cache as offline fallback. */
-const VERSION = 'v17-icons';
+/* Service worker: cache-first app shell (instant load), refreshed in the background; new VERSION = new worker. */
+const VERSION = 'v18-fast';
 const SHELL = [
   './', './index.html', './css/style.css', './manifest.webmanifest',
   './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png',
@@ -33,7 +33,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== 'almanac-media').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 const SWR_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
@@ -42,7 +42,20 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.hostname.endsWith('.supabase.co') || url.hostname.endsWith('.supabase.in')) return;
+  if (url.hostname.endsWith('.supabase.co') || url.hostname.endsWith('.supabase.in')) {
+    // Private images come as signed URLs with a fresh token each time; cache them by file path
+    // (on this device only) so the book and photos open instantly after the first view.
+    if (!url.pathname.includes('/storage/v1/object/sign/')) return;
+    const key = url.origin + url.pathname;
+    e.respondWith(caches.open('almanac-media').then(async (c) => {
+      const hit = await c.match(key);
+      if (hit) return hit;
+      const r = await fetch(req);
+      if (r.ok) c.put(key, r.clone());
+      return r;
+    }));
+    return;
+  }
 
   if (url.origin !== location.origin) {
     if (!SWR_HOSTS.includes(url.hostname)) return;
@@ -54,15 +67,13 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  if (req.mode === 'navigate') {
-    e.respondWith(fetch(req, { cache: 'no-cache' }).then((r) => {
-      const copy = r.clone(); caches.open(VERSION).then((c) => c.put('./index.html', copy)); return r;
-    }).catch(() => caches.match('./index.html').then((r) => r || caches.match('./'))));
-    return;
-  }
-
-  e.respondWith(fetch(req, { cache: 'no-cache' }).then((r) => {
-    if (r.ok) { const copy = r.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
-    return r;
-  }).catch(() => caches.match(req)));
+  // Cache-first for the app's own files: instant start. A fresh copy is fetched in the
+  // background; each deploy bumps VERSION, which installs a new worker and the page reloads once.
+  const key = req.mode === 'navigate' ? './index.html' : req;
+  e.respondWith(caches.open(VERSION).then(async (c) => {
+    const hit = await c.match(key, { ignoreSearch: req.mode === 'navigate' });
+    const net = fetch(req, { cache: 'no-cache' }).then((r) => { if (r.ok) c.put(key, r.clone()); return r; });
+    if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+    return net.catch(() => caches.match('./index.html'));
+  }));
 });

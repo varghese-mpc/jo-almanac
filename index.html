@@ -14,6 +14,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Almanac">
+  <link rel="preconnect" href="https://knpiimncwcolpuexphbu.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..800;1,9..144,300..700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Caveat:wght@500;700&display=swap" rel="stylesheet">
@@ -49,7 +51,14 @@
   <div id="install-pill" role="region" aria-label="Install app"><button type="button" class="go">Install app</button><button type="button" class="x" aria-label="Dismiss">&times;</button></div>
 
   <script>
-    if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+    if ('serviceWorker' in navigator) {
+      // Reload once when an updated worker takes over (not on the very first install).
+      var hadSW = !!navigator.serviceWorker.controller, reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
+      navigator.serviceWorker.register('./sw.js').then(function (reg) {
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
+      }).catch(function () {});
+    }
     (function () {
       var pill = document.getElementById('install-pill'), go = pill.querySelector('.go'), x = pill.querySelector('.x'), dp = null, KEY = 'almanac-install-dismissed';
       var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
